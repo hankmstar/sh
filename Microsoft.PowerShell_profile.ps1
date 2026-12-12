@@ -122,8 +122,7 @@ function gclean {
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
 
-# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（免彈出登入視窗）
-# 用法：gitauth "ghp_你的Token"（若在 git 資料夾內會同時幫該專案綁定免密碼遠端）
+# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）
 function gitauth {
     param(
         [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
@@ -131,7 +130,7 @@ function gitauth {
         [string]$Email = "hankmstar@gmail.com"
     )
     if (-not $Token) {
-        Write-Host "找不到 Token！請先執行：gitauth 'ghp_你的Token' 或設定 GITHUB_TOKEN 環境變數。" -ForegroundColor Red
+        Write-Host "Token not found! Run: gitauth 'ghp_xxx' or set GITHUB_TOKEN env var." -ForegroundColor Red
         return
     }
     git config --global user.name $User
@@ -152,6 +151,7 @@ function gitauth {
     }
     Write-Host "Git identity ($User) & GitHub Token saved!" -ForegroundColor Green
 }
+
 # 智能同步：優先同步目前所在的 Git 專案；若不在 Git 目錄內則同步系統 Profile
 function sync {
     param([string]$Message = "chore: update $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
@@ -181,7 +181,24 @@ function sync {
     } finally { Pop-Location }
 }
 
-# 4. Remote File Editing Helpers (sed, append, writef)
+# 4. Remote File Editing & Encoding Helpers (tobom, sed, append, writef)
+# 一鍵將指定檔案（或萬用字元如 *.ps1）轉存為 UTF-8 with BOM，解決 PowerShell 5.1 中文亂碼/引號錯位問題
+function tobom {
+    param(
+        [Parameter(Position = 0)][string]$Path = ".\Microsoft.PowerShell_profile.ps1"
+    )
+    $targets = Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue
+    if (-not $targets) {
+        Write-Host "File not found: $Path" -ForegroundColor Red
+        return
+    }
+    foreach ($f in $targets) {
+        $content = Get-Content -Path $f.FullName -Raw -Encoding UTF8
+        [System.IO.File]::WriteAllText($f.FullName, $content, [System.Text.UTF8Encoding]::new($true))
+        Write-Host "Converted to UTF-8 with BOM: $($f.Name)" -ForegroundColor Green
+    }
+}
+
 function sed {
     param(
         [Parameter(Mandatory = $true, Position = 0)][string]$Path,
@@ -191,7 +208,8 @@ function sed {
     $content = Get-Content -Path $Path -Raw -Encoding UTF8
     $updated = $content -replace $Pattern, $Replacement
     $fullPath = (Resolve-Path $Path).Path
-    [System.IO.File]::WriteAllText($fullPath, $updated, [System.Text.UTF8Encoding]::new($false))
+    $useBom = $fullPath -match '\.ps1$'
+    [System.IO.File]::WriteAllText($fullPath, $updated, [System.Text.UTF8Encoding]::new($useBom))
     Write-Host "Updated $Path" -ForegroundColor Green
 }
 
@@ -201,7 +219,8 @@ function append {
         [Parameter(Mandatory = $true, Position = 1)][string]$Text
     )
     $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
-    [System.IO.File]::AppendAllText($fullPath, "`r`n$Text", [System.Text.UTF8Encoding]::new($false))
+    $useBom = $fullPath -match '\.ps1$'
+    [System.IO.File]::AppendAllText($fullPath, "`r`n$Text", [System.Text.UTF8Encoding]::new($useBom))
     Write-Host "Appended to $Path" -ForegroundColor Green
 }
 
@@ -211,7 +230,8 @@ function writef {
         [Parameter(Mandatory = $true, Position = 1)][string]$Content
     )
     $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
-    [System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($false))
+    $useBom = $fullPath -match '\.ps1$'
+    [System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($useBom))
     Write-Host "Wrote $Path" -ForegroundColor Green
 }
 # Default Get-Content (cat) encoding to UTF8 for PowerShell 5.1
