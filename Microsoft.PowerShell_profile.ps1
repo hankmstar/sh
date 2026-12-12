@@ -122,20 +122,19 @@ function gclean {
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
 function sync {
-    param([string]$Message = "chore: update profile $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
-    $profileDir = if ($PROFILE) { Split-Path $PROFILE } else { "$HOME\Documents\WindowsPowerShell" }
-    Push-Location $profileDir
-    try {
-        if (-not (git status --porcelain)) {
-            Write-Host "Profile is already up to date. Nothing to sync." -ForegroundColor Yellow
-            return
-        }
-        git add --all
-        git commit -m $Message
-        git push -u origin HEAD
-        Write-Host "Profile synced to GitHub successfully!" -ForegroundColor Green
-    } finally { Pop-Location }
+    param([string]$Message = "chore: update $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    if (-not (Test-Path ".git")) {
+        Write-Host "Not a git repository here." -ForegroundColor Red; return
+    }
+    if (-not (git status --porcelain)) {
+        Write-Host "Repository is already up to date. Nothing to sync." -ForegroundColor Yellow; return
+    }
+    git add --all
+    git commit -m $Message
+    git push -u origin HEAD
+    Write-Host "Synced to GitHub successfully!" -ForegroundColor Green
 }
+sync "update profile with ollamaon"
 
 # 4. Remote File Editing Helpers (sed, append, writef)
 function sed {
@@ -298,4 +297,36 @@ function sshkeyset {
 function ssh111 {
     param([string]$User = "user", [string]$Target = "192.168.0.111")
     ssh "$User@$Target"
+}
+# Start headless Ollama server in background (safe for SSH / PSRemoting)
+function ollamaon {
+    $ollamaExe = "$env:USERPROFILE\AppData\Local\Programs\Ollama\ollama.exe"
+    if (-not (Test-Path $ollamaExe)) {
+        $cmd = Get-Command ollama -ErrorAction SilentlyContinue
+        if ($cmd) { $ollamaExe = $cmd.Source }
+    }
+    if (-not (Test-Path $ollamaExe)) {
+        Write-Host "Ollama executable not found." -ForegroundColor Red
+        return
+    }
+
+    # 先檢查 11434 埠是否已啟動，避免中斷正在執行的模型
+    $tcp = [System.Net.Sockets.TcpClient]::new()
+    $connected = $tcp.ConnectAsync("127.0.0.1", 11434).Wait(300)
+    $tcp.Dispose()
+
+    if ($connected) {
+        Write-Host "Ollama server is already running (Port 11434)." -ForegroundColor Green
+        return
+    }
+
+    Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
+    Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    Write-Host "Ollama headless server started in background." -ForegroundColor Green
+}
+
+function ollamaoff {
+    Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
+    Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
