@@ -1,4 +1,4 @@
-# 1. Appearance & Navigation
+﻿# 1. Appearance & Navigation
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
     Import-Module -Name Terminal-Icons
 }
@@ -121,20 +121,65 @@ function gclean {
 }
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
+
+# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（免彈出登入視窗）
+# 用法：gitauth "ghp_你的Token"（若在 git 資料夾內會同時幫該專案綁定免密碼遠端）
+function gitauth {
+    param(
+        [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
+        [string]$User = "hankmstar",
+        [string]$Email = "hankmstar@gmail.com"
+    )
+    if (-not $Token) {
+        Write-Host "找不到 Token！請先執行：gitauth 'ghp_你的Token' 或設定 GITHUB_TOKEN 環境變數。" -ForegroundColor Red
+        return
+    }
+    git config --global user.name $User
+    git config --global user.email $Email
+    git config --global core.askPass ""
+    git config --global credential.helper store
+    $credFile = "$env:USERPROFILE\.git-credentials"
+    $credLine = "https://${User}:${Token}@github.com"
+    $existing = if (Test-Path $credFile) { Get-Content $credFile | Where-Object { $_ -notmatch "@github\.com" } } else { @() }
+    @($existing) + $credLine | Set-Content -Path $credFile -Encoding UTF8
+
+    if (Test-Path ".git") {
+        $remoteUrl = git remote get-url origin 2>$null
+        if ($remoteUrl -match "github\.com[:/](.+?)(?:\.git)?$") {
+            $repoSlug = $Matches[1]
+            git remote set-url origin "https://github.com/$repoSlug.git"
+        }
+    }
+    Write-Host "Git identity ($User) & GitHub Token saved!" -ForegroundColor Green
+}
+# 智能同步：優先同步目前所在的 Git 專案；若不在 Git 目錄內則同步系統 Profile
 function sync {
     param([string]$Message = "chore: update $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
-    if (-not (Test-Path ".git")) {
-        Write-Host "Not a git repository here." -ForegroundColor Red; return
+    $inGitRepo = git rev-parse --is-inside-work-tree 2>$null
+    $targetDir = if ($inGitRepo -eq "true") {
+        (Get-Location).Path
+    } elseif ($PROFILE) {
+        Split-Path $PROFILE
+    } else {
+        "$HOME\Documents\WindowsPowerShell"
     }
-    if (-not (git status --porcelain)) {
-        Write-Host "Repository is already up to date. Nothing to sync." -ForegroundColor Yellow; return
-    }
-    git add --all
-    git commit -m $Message
-    git push -u origin HEAD
-    Write-Host "Synced to GitHub successfully!" -ForegroundColor Green
+
+    Push-Location $targetDir
+    try {
+        if (-not (Test-Path ".git")) {
+            Write-Host "Not a git repository: $targetDir" -ForegroundColor Red
+            return
+        }
+        if (-not (git status --porcelain)) {
+            Write-Host "Repository is already up to date. Nothing to sync." -ForegroundColor Yellow
+            return
+        }
+        git add --all
+        git commit -m $Message
+        git push -u origin HEAD
+        Write-Host "Synced ($targetDir) to GitHub successfully!" -ForegroundColor Green
+    } finally { Pop-Location }
 }
-sync "update profile with ollamaon"
 
 # 4. Remote File Editing Helpers (sed, append, writef)
 function sed {
@@ -298,6 +343,7 @@ function ssh111 {
     param([string]$User = "user", [string]$Target = "192.168.0.111")
     ssh "$User@$Target"
 }
+
 # Start headless Ollama server in background (safe for SSH / PSRemoting)
 function ollamaon {
     $ollamaExe = "$env:USERPROFILE\AppData\Local\Programs\Ollama\ollama.exe"
@@ -330,4 +376,3 @@ function ollamaoff {
     Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
     Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
-
