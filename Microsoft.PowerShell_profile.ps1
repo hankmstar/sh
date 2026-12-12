@@ -330,3 +330,4 @@ function ollamaoff {
     Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
     Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
+
