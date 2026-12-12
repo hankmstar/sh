@@ -122,8 +122,7 @@ function gclean {
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
 
-# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）
-function gitauth {
+# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）function gitauth {
     param(
         [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
         [string]$User = "hankmstar",
@@ -135,21 +134,18 @@ function gitauth {
     }
     git config --global user.name $User
     git config --global user.email $Email
-    git config --global core.askPass ""
-    git config --global credential.helper store
-    $credFile = "$env:USERPROFILE\.git-credentials"
-    $credLine = "https://${User}:${Token}@github.com"
-    $existing = if (Test-Path $credFile) { Get-Content $credFile | Where-Object { $_ -notmatch "@github\.com" } } else { @() }
-    @($existing) + $credLine | Set-Content -Path $credFile -Encoding UTF8
+    [Environment]::SetEnvironmentVariable("GITHUB_TOKEN", $Token, "User")
+    $env:GITHUB_TOKEN = $Token
 
+    # 直接將 Token 嵌入當前 Git 專案的 remote origin，徹底避開遠端連線的 wincredman 權限錯誤
     if (Test-Path ".git") {
         $remoteUrl = git remote get-url origin 2>$null
         if ($remoteUrl -match "github\.com[:/](.+?)(?:\.git)?$") {
             $repoSlug = $Matches[1]
-            git remote set-url origin "https://github.com/$repoSlug.git"
+            git remote set-url origin "https://${User}:${Token}@github.com/$repoSlug.git"
         }
     }
-    Write-Host "Git identity ($User) & GitHub Token saved!" -ForegroundColor Green
+    Write-Host "Git identity ($User) & Token bound directly to repo & env!" -ForegroundColor Green
 }
 
 # 智能同步：優先同步目前所在的 Git 專案；若不在 Git 目錄內則同步系統 Profile
