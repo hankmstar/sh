@@ -122,7 +122,8 @@ function gclean {
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
 
-# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）function gitauth {
+# 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）
+function gitauth {
     param(
         [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
         [string]$User = "hankmstar",
