@@ -235,7 +235,7 @@ function writef {
 $PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'
 
 # Recursive file search returning FullName (like Linux find)
-function findf {
+function find {
     param(
         [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
         [Parameter(Position = 1)][string]$Path = "."
