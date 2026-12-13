@@ -393,3 +393,13 @@ function ollamaoff {
     Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
     Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
+
+# Quick WinRM PSSession connect to 192.168.0.111
+function go111 {
+    param([string]$User = "user", [string]$Target = "192.168.0.111")
+    Enter-PSSession -ComputerName $Target -Credential $User
+}
+function go184 {
+    param([string]$User = "user", [string]$Target = "192.168.0.184")
+    Enter-PSSession -ComputerName $Target -Credential $User
+}
