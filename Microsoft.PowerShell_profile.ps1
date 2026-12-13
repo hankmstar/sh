@@ -235,7 +235,7 @@ function writef {
 $PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'
 
 # Recursive file search returning FullName (like Linux find)
-function find {
+function findf {
     param(
         [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
         [Parameter(Position = 1)][string]$Path = "."
@@ -394,12 +394,59 @@ function ollamaoff {
     Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
 
-# Quick WinRM PSSession connect to 192.168.0.111
-function go111 {
-    param([string]$User = "user", [string]$Target = "192.168.0.111")
-    Enter-PSSession -ComputerName $Target -Credential $User
+# Query & Configure Windows Virtual Memory (Pagefile)
+function pagefile {
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $usage = Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue
+    $setting = Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue
+
+    Write-Host "=== Virtual Memory (Pagefile) Status ===" -ForegroundColor Cyan
+    Write-Host "Auto-Managed by Windows : $($cs.AutomaticManagedPagefile)"
+
+    if ($usage) {
+        $usage | Select-Object Name,
+            @{N='Allocated(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}},
+            @{N='InUse(GB)';E={[math]::Round($_.CurrentUsage/1024, 1)}},
+            @{N='Peak(GB)';E={[math]::Round($_.PeakUsage/1024, 1)}} | Format-Table -AutoSize
+    } else {
+        Write-Host "No active pagefile usage detected." -ForegroundColor Yellow
+    }
+
+    if ($setting) {
+        Write-Host "Configured Target (Takes effect after reboot):" -ForegroundColor Gray
+        $setting | Select-Object Name,
+            @{N='Initial(GB)';E={[math]::Round($_.InitialSize/1024, 1)}},
+            @{N='Max(GB)';E={[math]::Round($_.MaximumSize/1024, 1)}} | Format-Table -AutoSize
+    }
 }
-function go184 {
-    param([string]$User = "user", [string]$Target = "192.168.0.184")
-    Enter-PSSession -ComputerName $Target -Credential $User
+
+function pagefileset {
+    param(
+        [Parameter(Mandatory=$true, Position=0)][string]$SizeOrAuto,
+        [Parameter(Position=1)][int]$MaxGB = 0
+    )
+    $cs = Get-WmiObject Win32_ComputerSystem
+    if ($SizeOrAuto -eq "auto") {
+        $cs.AutomaticManagedPagefile = $true
+        $cs.Put() | Out-Null
+        Write-Host "Pagefile restored to Windows automatic management (effective after reboot)." -ForegroundColor Green
+        return
+    }
+    $initMB = [int]$SizeOrAuto * 1024
+    $maxMB = if ($MaxGB -gt 0) { $MaxGB * 1024 } else { [int]([int]$SizeOrAuto * 1.5 * 1024) }
+    $cs.AutomaticManagedPagefile = $false
+    $cs.Put() | Out-Null
+    $pf = Get-WmiObject Win32_PageFileSetting | Where-Object { $_.Name -like "C:*" }
+    if (-not $pf) {
+        Set-WmiObject -Class Win32_PageFileSetting -Arguments @{ Name = "C:\pagefile.sys"; InitialSize = $initMB; MaximumSize = $maxMB } | Out-Null
+    } else {
+        $pf.InitialSize = $initMB
+        $pf.MaximumSize = $maxMB
+        $pf.Put() | Out-Null
+    }
+    Write-Host "Pagefile set to $($SizeOrAuto)GB - $([math]::Round($maxMB/1024,1))GB (effective after reboot)." -ForegroundColor Green
+}
+# Quick check Pagefile (Virtual Memory) size in MB & GB
+function pf {
+    Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N='Size(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}}
 }
