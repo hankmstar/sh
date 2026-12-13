@@ -450,3 +450,5 @@ function pagefileset {
 function pf {
     Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N='Size(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}}
 }
+
+Set-Alias -Name vm -Value pf
