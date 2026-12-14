@@ -1,33 +1,33 @@
 ﻿# 1. Appearance & Navigation
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
-    Import-Module -Name Terminal-Icons
+Import-Module -Name Terminal-Icons
 }
 if ((-not $PSSenderInfo) -and (Get-Command eza -ErrorAction SilentlyContinue)) {
-    Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
-    function ls {
-    $resolved = foreach ($arg in $args) {
-        if ($arg -notlike '-*' -and ($arg -match '[\*\?]')) {
-            $items = Get-ChildItem -Path $arg -Name -ErrorAction SilentlyContinue
-            if ($items) { $items } else { $arg }
-        } else {
-            $arg
-        }
+Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
+function ls {
+$resolved = foreach ($arg in $args) {
+    if ($arg -notlike '-*' -and ($arg -match '[\*\?]')) {
+        $items = Get-ChildItem -Path $arg -Name -ErrorAction SilentlyContinue
+        if ($items) { $items } else { $arg }
+    } else {
+        $arg
     }
-    eza --icons --group-directories-first @resolved
+}
+eza --icons --group-directories-first @resolved
 }
 }
 if (Test-Path Alias:cd) { Remove-Item Alias:cd -Force }
 function Set-LocationWithPrev {
-    if ($args.Count -eq 1 -and $args[0] -eq '-') {
-        if ($global:PrevPath) {
-            $current = (Get-Location).Path
-            Microsoft.PowerShell.Management\Set-Location $global:PrevPath
-            $global:PrevPath = $current
-        } else { Write-Warning "No previous directory recorded" }
-    } else {
-        $global:PrevPath = (Get-Location).Path
-        Microsoft.PowerShell.Management\Set-Location @args
-    }
+if ($args.Count -eq 1 -and $args[0] -eq '-') {
+    if ($global:PrevPath) {
+        $current = (Get-Location).Path
+        Microsoft.PowerShell.Management\Set-Location $global:PrevPath
+        $global:PrevPath = $current
+    } else { Write-Warning "No previous directory recorded" }
+} else {
+    $global:PrevPath = (Get-Location).Path
+    Microsoft.PowerShell.Management\Set-Location @args
+}
 }
 Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
 Set-Alias -Name c -Value Clear-Host
@@ -36,62 +36,62 @@ function l { ls @args }
 # 2. Linux File Commands
 if (Test-Path Alias:rm) { Remove-Item Alias:rm -Force }
 function rm {
-    param([switch]$r, [switch]$f, [switch]$rf, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
-    $params = @{}
-    if ($r -or $rf) { $params['Recurse'] = $true }
-    if ($f -or $rf) { $params['Force'] = $true }
-    Remove-Item @params -Path $Paths
+param([switch]$r, [switch]$f, [switch]$rf, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
+$params = @{}
+if ($r -or $rf) { $params['Recurse'] = $true }
+if ($f -or $rf) { $params['Force'] = $true }
+Remove-Item @params -Path $Paths
 }
 function ll { Get-ChildItem @args }
 function la { Get-ChildItem -Force @args }
 function touch {
-    param([Parameter(Mandatory = $true)][string]$Path)
-    if (Test-Path $Path) { (Get-Item $Path).LastWriteTime = Get-Date }
-    else { New-Item -ItemType File -Path $Path | Out-Null }
+param([Parameter(Mandatory = $true)][string]$Path)
+if (Test-Path $Path) { (Get-Item $Path).LastWriteTime = Get-Date }
+else { New-Item -ItemType File -Path $Path | Out-Null }
 }
 function grep {
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Pattern, [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Path)
-    if ($Path) { Select-String -Pattern $Pattern -Path $Path }
-    else { $input | Select-String -Pattern $Pattern }
+param([Parameter(Mandatory = $true, Position = 0)][string]$Pattern, [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Path)
+if ($Path) { Select-String -Pattern $Pattern -Path $Path }
+else { $input | Select-String -Pattern $Pattern }
 }
 function head {
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10)
-    Get-Content -Path $Path -TotalCount $n
+param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10)
+Get-Content -Path $Path -TotalCount $n
 }
 function tail {
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10, [switch]$f)
-    if ($f) { Get-Content -Path $Path -Tail $n -Wait }
-    else { Get-Content -Path $Path -Tail $n }
+param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10, [switch]$f)
+if ($f) { Get-Content -Path $Path -Tail $n -Wait }
+else { Get-Content -Path $Path -Tail $n }
 }
 function which {
-    param([Parameter(Mandatory = $true)][string]$Command)
-    Get-Command $Command -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+param([Parameter(Mandatory = $true)][string]$Command)
+Get-Command $Command -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 }
 function open {
-    param([string]$Path = ".")
-    Invoke-Item $Path
+param([string]$Path = ".")
+Invoke-Item $Path
 }
 
 # 3. Git & GitHub Shortcuts
 $OutputEncoding = [System.Text.Encoding]::UTF8
 if (-not $PSSenderInfo) {
-    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }
 if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name PSReadLine)) {
-    Import-Module PSReadLine
-    if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
-        try {
-            Set-PSReadLineOption -PredictionSource History
-            Set-PSReadLineOption -PredictionViewStyle InlineView
-        } catch {}
-    }
-    Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
-    Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
-    Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
+Import-Module PSReadLine
+if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
+    try {
+        Set-PSReadLineOption -PredictionSource History
+        Set-PSReadLineOption -PredictionViewStyle InlineView
+    } catch {}
+}
+Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
+Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 }
 if (Get-Command gh -ErrorAction SilentlyContinue) {
-    Invoke-Expression -Command $(gh completion -s powershell | Out-String)
+Invoke-Expression -Command $(gh completion -s powershell | Out-String)
 }
 if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyContinue }
 if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
@@ -111,349 +111,375 @@ function gl { git log --oneline --graph --decorate -n 15 @args }
 function gst { git stash -u @args }
 function gstp { git stash pop @args }
 function gclean {
-    $merged = git branch --merged | Select-String -NotMatch "main|master|\*"
-    if ($merged) {
-        $merged | ForEach-Object { git branch -d $_.ToString().Trim() }
-        Write-Host "Cleaned merged branches." -ForegroundColor Green
-    } else {
-        Write-Host "No merged branches to clean." -ForegroundColor Yellow
-    }
+$merged = git branch --merged | Select-String -NotMatch "main|master|\*"
+if ($merged) {
+    $merged | ForEach-Object { git branch -d $_.ToString().Trim() }
+    Write-Host "Cleaned merged branches." -ForegroundColor Green
+} else {
+    Write-Host "No merged branches to clean." -ForegroundColor Yellow
+}
 }
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
 
 # 新電腦一鍵設定 Git 身份 + 綁定 GitHub Token（支援自動讀取 $env:GITHUB_TOKEN）
 function gitauth {
-    param(
-        [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
-        [string]$User = "hankmstar",
-        [string]$Email = "hankmstar@gmail.com"
-    )
-    if (-not $Token) {
-        Write-Host "Token not found! Run: gitauth 'ghp_xxx' or set GITHUB_TOKEN env var." -ForegroundColor Red
-        return
-    }
-    git config --global user.name $User
-    git config --global user.email $Email
-    [Environment]::SetEnvironmentVariable("GITHUB_TOKEN", $Token, "User")
-    $env:GITHUB_TOKEN = $Token
+param(
+    [Parameter(Position = 0)][string]$Token = $env:GITHUB_TOKEN,
+    [string]$User = "hankmstar",
+    [string]$Email = "hankmstar@gmail.com"
+)
+if (-not $Token) {
+    Write-Host "Token not found! Run: gitauth 'ghp_xxx' or set GITHUB_TOKEN env var." -ForegroundColor Red
+    return
+}
+git config --global user.name $User
+git config --global user.email $Email
+[Environment]::SetEnvironmentVariable("GITHUB_TOKEN", $Token, "User")
+$env:GITHUB_TOKEN = $Token
 
-    # 直接將 Token 嵌入當前 Git 專案的 remote origin，徹底避開遠端連線的 wincredman 權限錯誤
-    if (Test-Path ".git") {
-        $remoteUrl = git remote get-url origin 2>$null
-        if ($remoteUrl -match "github\.com[:/](.+?)(?:\.git)?$") {
-            $repoSlug = $Matches[1]
-            git remote set-url origin "https://${User}:${Token}@github.com/$repoSlug.git"
-        }
+# 直接將 Token 嵌入當前 Git 專案的 remote origin，徹底避開遠端連線的 wincredman 權限錯誤
+if (Test-Path ".git") {
+    $remoteUrl = git remote get-url origin 2>$null
+    if ($remoteUrl -match "github\.com[:/](.+?)(?:\.git)?$") {
+        $repoSlug = $Matches[1]
+        git remote set-url origin "https://${User}:${Token}@github.com/$repoSlug.git"
     }
-    Write-Host "Git identity ($User) & Token bound directly to repo & env!" -ForegroundColor Green
+}
+Write-Host "Git identity ($User) & Token bound directly to repo & env!" -ForegroundColor Green
 }
 
 # 智能同步：優先同步目前所在的 Git 專案；若不在 Git 目錄內則同步系統 Profile
 function sync {
-    param([string]$Message = "chore: update $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
-    $inGitRepo = git rev-parse --is-inside-work-tree 2>$null
-    $targetDir = if ($inGitRepo -eq "true") {
-        (Get-Location).Path
-    } elseif ($PROFILE) {
-        Split-Path $PROFILE
-    } else {
-        "$HOME\Documents\WindowsPowerShell"
+param([string]$Message = "chore: update $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+$inGitRepo = git rev-parse --is-inside-work-tree 2>$null
+$targetDir = if ($inGitRepo -eq "true") {
+    (Get-Location).Path
+} elseif ($PROFILE) {
+    Split-Path $PROFILE
+} else {
+    "$HOME\Documents\WindowsPowerShell"
+}
+
+Push-Location $targetDir
+try {
+    if (-not (Test-Path ".git")) {
+        Write-Host "Not a git repository: $targetDir" -ForegroundColor Red
+        return
+    }
+    if (-not (git status --porcelain)) {
+        Write-Host "Repository is already up to date. Nothing to sync." -ForegroundColor Yellow
+        return
     }
 
-    Push-Location $targetDir
-    try {
-        if (-not (Test-Path ".git")) {
-            Write-Host "Not a git repository: $targetDir" -ForegroundColor Red
-            return
-        }
-        if (-not (git status --porcelain)) {
-            Write-Host "Repository is already up to date. Nothing to sync." -ForegroundColor Yellow
-            return
-        }
-        git add --all
-        git commit -m $Message
-        git push -u origin HEAD
+    Write-Host "=== Changes in $targetDir ===" -ForegroundColor Cyan
+    git status -s
+    git diff --stat
+    git diff --staged --stat
+
+    $ans = Read-Host "Proceed to commit & push? [Y/n]"
+    if ($ans -match '^(n|no)$') {
+        Write-Host "Sync cancelled. Working tree unchanged." -ForegroundColor Yellow
+        return
+    }
+
+    git add --all
+    git commit -m $Message
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Commit failed." -ForegroundColor Red
+        return
+    }
+
+    git pull --rebase
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Pull --rebase failed or conflict occurred. Resolve it in $targetDir first." -ForegroundColor Red
+        return
+    }
+
+    git push -u origin HEAD
+    if ($LASTEXITCODE -eq 0) {
         Write-Host "Synced ($targetDir) to GitHub successfully!" -ForegroundColor Green
-    } finally { Pop-Location }
+    } else {
+        Write-Host "Push failed ($targetDir)." -ForegroundColor Red
+    }
+} finally { Pop-Location }
 }
 
 # 4. Remote File Editing & Encoding Helpers (tobom, sed, append, writef)
 # 一鍵將指定檔案（或萬用字元如 *.ps1）轉存為 UTF-8 with BOM，解決 PowerShell 5.1 中文亂碼/引號錯位問題
 function tobom {
-    param(
-        [Parameter(Position = 0)][string]$Path = ".\Microsoft.PowerShell_profile.ps1"
-    )
-    $targets = Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue
-    if (-not $targets) {
-        Write-Host "File not found: $Path" -ForegroundColor Red
-        return
-    }
-    foreach ($f in $targets) {
-        $content = Get-Content -Path $f.FullName -Raw -Encoding UTF8
-        [System.IO.File]::WriteAllText($f.FullName, $content, [System.Text.UTF8Encoding]::new($true))
-        Write-Host "Converted to UTF-8 with BOM: $($f.Name)" -ForegroundColor Green
-    }
+param(
+    [Parameter(Position = 0)][string]$Path = ".\Microsoft.PowerShell_profile.ps1"
+)
+$targets = Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue
+if (-not $targets) {
+    Write-Host "File not found: $Path" -ForegroundColor Red
+    return
+}
+foreach ($f in $targets) {
+    $content = Get-Content -Path $f.FullName -Raw -Encoding UTF8
+    [System.IO.File]::WriteAllText($f.FullName, $content, [System.Text.UTF8Encoding]::new($true))
+    Write-Host "Converted to UTF-8 with BOM: $($f.Name)" -ForegroundColor Green
+}
 }
 
 function sed {
-    param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
-        [Parameter(Mandatory = $true, Position = 1)][string]$Pattern,
-        [Parameter(Mandatory = $true, Position = 2)][string]$Replacement
-    )
-    $content = Get-Content -Path $Path -Raw -Encoding UTF8
-    $updated = $content -replace $Pattern, $Replacement
-    $fullPath = (Resolve-Path $Path).Path
-    $useBom = $fullPath -match '\.ps1$'
-    [System.IO.File]::WriteAllText($fullPath, $updated, [System.Text.UTF8Encoding]::new($useBom))
-    Write-Host "Updated $Path" -ForegroundColor Green
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+    [Parameter(Mandatory = $true, Position = 1)][string]$Pattern,
+    [Parameter(Mandatory = $true, Position = 2)][string]$Replacement
+)
+$content = Get-Content -Path $Path -Raw -Encoding UTF8
+$updated = $content -replace $Pattern, $Replacement
+$fullPath = (Resolve-Path $Path).Path
+$useBom = $fullPath -match '\.ps1$'
+[System.IO.File]::WriteAllText($fullPath, $updated, [System.Text.UTF8Encoding]::new($useBom))
+Write-Host "Updated $Path" -ForegroundColor Green
 }
 
 function append {
-    param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
-        [Parameter(Mandatory = $true, Position = 1)][string]$Text
-    )
-    $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
-    $useBom = $fullPath -match '\.ps1$'
-    [System.IO.File]::AppendAllText($fullPath, "`r`n$Text", [System.Text.UTF8Encoding]::new($useBom))
-    Write-Host "Appended to $Path" -ForegroundColor Green
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+    [Parameter(Mandatory = $true, Position = 1)][string]$Text
+)
+$fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
+$useBom = $fullPath -match '\.ps1$'
+[System.IO.File]::AppendAllText($fullPath, "`r`n$Text", [System.Text.UTF8Encoding]::new($useBom))
+Write-Host "Appended to $Path" -ForegroundColor Green
 }
 
 function writef {
-    param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
-        [Parameter(Mandatory = $true, Position = 1)][string]$Content
-    )
-    $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
-    $useBom = $fullPath -match '\.ps1$'
-    [System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($useBom))
-    Write-Host "Wrote $Path" -ForegroundColor Green
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+    [Parameter(Mandatory = $true, Position = 1)][string]$Content
+)
+$fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
+$useBom = $fullPath -match '\.ps1$'
+[System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($useBom))
+Write-Host "Wrote $Path" -ForegroundColor Green
 }
 # Default Get-Content (cat) encoding to UTF8 for PowerShell 5.1
 $PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'
 
 # Recursive file search returning FullName (like Linux find)
 function findf {
-    param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
-        [Parameter(Position = 1)][string]$Path = "."
-    )
-    $filter = if ($Pattern -match '[\*\?]') { $Pattern } else { "*$Pattern*" }
-    Get-ChildItem -Path $Path -Filter $filter -Recurse -File -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty FullName
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
+    [Parameter(Position = 1)][string]$Path = "."
+)
+$filter = if ($Pattern -match '[\*\?]') { $Pattern } else { "*$Pattern*" }
+Get-ChildItem -Path $Path -Filter $filter -Recurse -File -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty FullName
 }
 
 # Git clone shortcut (supports full URL or "user/repo" or just "repo" under hankmstar)
 function gcl {
-    param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Repo,
-        [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$ExtraArgs
-    )
-    $url = if ($Repo -match '^https?://|^git@') {
-        $Repo
-    } elseif ($Repo -match '^[^/]+/[^/]+$') {
-        "https://github.com/$Repo.git"
-    } else {
-        "https://github.com/hankmstar/$Repo.git"
-    }
-    git clone $url @ExtraArgs 2>&1 | ForEach-Object { "$_" }
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Repo,
+    [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$ExtraArgs
+)
+$url = if ($Repo -match '^https?://|^git@') {
+    $Repo
+} elseif ($Repo -match '^[^/]+/[^/]+$') {
+    "https://github.com/$Repo.git"
+} else {
+    "https://github.com/hankmstar/$Repo.git"
+}
+git clone $url @ExtraArgs 2>&1 | ForEach-Object { "$_" }
 }
 
 # Remote/Local OpenSSH Service Toggle (default target: 192.168.0.111)
 function sshon {
-    param([string]$Target = "192.168.0.111")
-    $script = {
-        if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
-            Write-Host "Installing OpenSSH Server..." -ForegroundColor Yellow
-            Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
-        }
-        Set-Service -Name sshd -StartupType Manual
-        Start-Service sshd
-        Get-Service sshd | Select-Object Name, Status, StartType
+param([string]$Target = "192.168.0.111")
+$script = {
+    if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+        Write-Host "Installing OpenSSH Server..." -ForegroundColor Yellow
+        Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
     }
-    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
-        & $script
-    } else {
-        Invoke-Command -ComputerName $Target -ScriptBlock $script
-    }
-    Write-Host "SSH is ON ($Target)" -ForegroundColor Green
+    Set-Service -Name sshd -StartupType Manual
+    Start-Service sshd
+    Get-Service sshd | Select-Object Name, Status, StartType
+}
+if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+    & $script
+} else {
+    Invoke-Command -ComputerName $Target -ScriptBlock $script
+}
+Write-Host "SSH is ON ($Target)" -ForegroundColor Green
 }
 
 function sshoff {
-    param([string]$Target = "192.168.0.111")
-    $script = {
-        if (Get-Service sshd -ErrorAction SilentlyContinue) {
-            Stop-Service sshd -Force
-            Set-Service -Name sshd -StartupType Disabled
-            Get-Service sshd | Select-Object Name, Status, StartType
-        } else {
-            Write-Host "sshd service not installed." -ForegroundColor Yellow
-        }
-    }
-    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
-        & $script
+param([string]$Target = "192.168.0.111")
+$script = {
+    if (Get-Service sshd -ErrorAction SilentlyContinue) {
+        Stop-Service sshd -Force
+        Set-Service -Name sshd -StartupType Disabled
+        Get-Service sshd | Select-Object Name, Status, StartType
     } else {
-        Invoke-Command -ComputerName $Target -ScriptBlock $script
+        Write-Host "sshd service not installed." -ForegroundColor Yellow
     }
-    Write-Host "SSH is OFF ($Target)" -ForegroundColor Cyan
+}
+if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+    & $script
+} else {
+    Invoke-Command -ComputerName $Target -ScriptBlock $script
+}
+Write-Host "SSH is OFF ($Target)" -ForegroundColor Cyan
 }
 
 # Fast 1-second LAN SSH (Port 22) scanner
 function sshscan {
-    param([string]$Subnet = "192.168.0")
-    Write-Host "Scanning $Subnet.1-254 for SSH (Port 22)..." -ForegroundColor Cyan
-    $tasks = 1..254 | ForEach-Object {
-        $ip = "$Subnet.$_"
-        $tcp = [System.Net.Sockets.TcpClient]::new()
-        [PSCustomObject]@{ IP = $ip; Tcp = $tcp; Task = $tcp.ConnectAsync($ip, 22) }
+param([string]$Subnet = "192.168.0")
+Write-Host "Scanning $Subnet.1-254 for SSH (Port 22)..." -ForegroundColor Cyan
+$tasks = 1..254 | ForEach-Object {
+    $ip = "$Subnet.$_"
+    $tcp = [System.Net.Sockets.TcpClient]::new()
+    [PSCustomObject]@{ IP = $ip; Tcp = $tcp; Task = $tcp.ConnectAsync($ip, 22) }
+}
+[System.Threading.Tasks.Task]::WaitAll(($tasks.Task), 400) | Out-Null
+$tasks | ForEach-Object {
+    if ($_.Tcp.Connected) {
+        [PSCustomObject]@{ IP = $_.IP; SSH = "Open (Port 22)" }
     }
-    [System.Threading.Tasks.Task]::WaitAll(($tasks.Task), 400) | Out-Null
-    $tasks | ForEach-Object {
-        if ($_.Tcp.Connected) {
-            [PSCustomObject]@{ IP = $_.IP; SSH = "Open (Port 22)" }
-        }
-        $_.Tcp.Dispose()
-    } | Format-Table -AutoSize
+    $_.Tcp.Dispose()
+} | Format-Table -AutoSize
 }
 Set-Alias -Name sshsacn -Value sshscan
 
 # Generate (if missing), display, and copy local SSH public key to clipboard
 function sshkeyget {
-    $sshDir = "$env:USERPROFILE\.ssh"
-    $pubFile = "$sshDir\id_ed25519.pub"
-    if (-not (Test-Path $pubFile)) {
-        New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
-        ssh-keygen -t ed25519 -N '""' -f "$sshDir\id_ed25519" | Out-Null
-    }
-    $key = (Get-Content $pubFile -Raw).Trim()
-    Set-Clipboard -Value $key
-    Write-Host "Public key copied to clipboard! Paste it on the target host with sshkeyset:" -ForegroundColor Green
-    Write-Output $key
+$sshDir = "$env:USERPROFILE\.ssh"
+$pubFile = "$sshDir\id_ed25519.pub"
+if (-not (Test-Path $pubFile)) {
+    New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+    ssh-keygen -t ed25519 -N '""' -f "$sshDir\id_ed25519" | Out-Null
+}
+$key = (Get-Content $pubFile -Raw).Trim()
+Set-Clipboard -Value $key
+Write-Host "Public key copied to clipboard! Paste it on the target host with sshkeyset:" -ForegroundColor Green
+Write-Output $key
 }
 
 # Authorize a public key on the current machine (e.g., 192.168.0.111) and enforce key-only auth
 function sshkeyset {
-    param(
-        [Parameter(Mandatory=$true)]
-        [string]$PublicKey
-    )
-    $authFile = "C:\ProgramData\ssh\administrators_authorized_keys"
-    New-Item -ItemType Directory -Force -Path "C:\ProgramData\ssh" | Out-Null
-    $existingKeys = if (Test-Path $authFile) { Get-Content $authFile } else { @() }
-    if ($existingKeys -notcontains $PublicKey.Trim()) {
-        Add-Content -Path $authFile -Value $PublicKey.Trim() -Encoding UTF8
-    }
-    icacls.exe $authFile /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
+param(
+    [Parameter(Mandatory=$true)]
+    [string]$PublicKey
+)
+$authFile = "C:\ProgramData\ssh\administrators_authorized_keys"
+New-Item -ItemType Directory -Force -Path "C:\ProgramData\ssh" | Out-Null
+$existingKeys = if (Test-Path $authFile) { Get-Content $authFile } else { @() }
+if ($existingKeys -notcontains $PublicKey.Trim()) {
+    Add-Content -Path $authFile -Value $PublicKey.Trim() -Encoding UTF8
+}
+icacls.exe $authFile /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
 
-    $cfg = "C:\ProgramData\ssh\sshd_config"
-    if (Test-Path $cfg) {
-        (Get-Content $cfg) -replace '^#?PasswordAuthentication\s+.*', 'PasswordAuthentication no' | Set-Content $cfg
-        Restart-Service sshd -ErrorAction SilentlyContinue
-    }
-    Write-Host "SSH public key authorized & password login disabled on $env:COMPUTERNAME." -ForegroundColor Green
+$cfg = "C:\ProgramData\ssh\sshd_config"
+if (Test-Path $cfg) {
+    (Get-Content $cfg) -replace '^#?PasswordAuthentication\s+.*', 'PasswordAuthentication no' | Set-Content $cfg
+    Restart-Service sshd -ErrorAction SilentlyContinue
+}
+Write-Host "SSH public key authorized & password login disabled on $env:COMPUTERNAME." -ForegroundColor Green
 }
 
 # Quick SSH connect to 192.168.0.111
 function ssh111 {
-    param([string]$User = "user", [string]$Target = "192.168.0.111")
-    ssh "$User@$Target"
+param([string]$User = "user", [string]$Target = "192.168.0.111")
+ssh "$User@$Target"
 }
 
 # Start headless Ollama server in background (safe for SSH / PSRemoting)
 function ollamaon {
-    $ollamaExe = "$env:USERPROFILE\AppData\Local\Programs\Ollama\ollama.exe"
-    if (-not (Test-Path $ollamaExe)) {
-        $cmd = Get-Command ollama -ErrorAction SilentlyContinue
-        if ($cmd) { $ollamaExe = $cmd.Source }
-    }
-    if (-not (Test-Path $ollamaExe)) {
-        Write-Host "Ollama executable not found." -ForegroundColor Red
-        return
-    }
+$ollamaExe = "$env:USERPROFILE\AppData\Local\Programs\Ollama\ollama.exe"
+if (-not (Test-Path $ollamaExe)) {
+    $cmd = Get-Command ollama -ErrorAction SilentlyContinue
+    if ($cmd) { $ollamaExe = $cmd.Source }
+}
+if (-not (Test-Path $ollamaExe)) {
+    Write-Host "Ollama executable not found." -ForegroundColor Red
+    return
+}
 
-    # 先檢查 11434 埠是否已啟動，避免中斷正在執行的模型
-    $tcp = [System.Net.Sockets.TcpClient]::new()
-    $connected = $tcp.ConnectAsync("127.0.0.1", 11434).Wait(300)
-    $tcp.Dispose()
+# 先檢查 11434 埠是否已啟動，避免中斷正在執行的模型
+$tcp = [System.Net.Sockets.TcpClient]::new()
+$connected = $tcp.ConnectAsync("127.0.0.1", 11434).Wait(300)
+$tcp.Dispose()
 
-    if ($connected) {
-        Write-Host "Ollama server is already running (Port 11434)." -ForegroundColor Green
-        return
-    }
+if ($connected) {
+    Write-Host "Ollama server is already running (Port 11434)." -ForegroundColor Green
+    return
+}
 
-    Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
-    Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
-    Start-Sleep -Seconds 2
-    Write-Host "Ollama headless server started in background." -ForegroundColor Green
+Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
+Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
+Start-Sleep -Seconds 2
+Write-Host "Ollama headless server started in background." -ForegroundColor Green
 }
 
 function ollamaoff {
-    Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
-    Write-Host "Ollama server stopped." -ForegroundColor Cyan
+Stop-Process -Name "ollama*" -Force -ErrorAction SilentlyContinue
+Write-Host "Ollama server stopped." -ForegroundColor Cyan
 }
 
 # Query & Configure Windows Virtual Memory (Pagefile)
 function pagefile {
-    $cs = Get-CimInstance Win32_ComputerSystem
-    $usage = Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue
-    $setting = Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue
+$cs = Get-CimInstance Win32_ComputerSystem
+$usage = Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue
+$setting = Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue
 
-    Write-Host "=== Virtual Memory (Pagefile) Status ===" -ForegroundColor Cyan
-    Write-Host "Auto-Managed by Windows : $($cs.AutomaticManagedPagefile)"
+Write-Host "=== Virtual Memory (Pagefile) Status ===" -ForegroundColor Cyan
+Write-Host "Auto-Managed by Windows : $($cs.AutomaticManagedPagefile)"
 
-    if ($usage) {
-        $usage | Select-Object Name,
-            @{N='Allocated(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}},
-            @{N='InUse(GB)';E={[math]::Round($_.CurrentUsage/1024, 1)}},
-            @{N='Peak(GB)';E={[math]::Round($_.PeakUsage/1024, 1)}} | Format-Table -AutoSize
-    } else {
-        Write-Host "No active pagefile usage detected." -ForegroundColor Yellow
-    }
+if ($usage) {
+    $usage | Select-Object Name,
+        @{N='Allocated(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}},
+        @{N='InUse(GB)';E={[math]::Round($_.CurrentUsage/1024, 1)}},
+        @{N='Peak(GB)';E={[math]::Round($_.PeakUsage/1024, 1)}} | Format-Table -AutoSize
+} else {
+    Write-Host "No active pagefile usage detected." -ForegroundColor Yellow
+}
 
-    if ($setting) {
-        Write-Host "Configured Target (Takes effect after reboot):" -ForegroundColor Gray
-        $setting | Select-Object Name,
-            @{N='Initial(GB)';E={[math]::Round($_.InitialSize/1024, 1)}},
-            @{N='Max(GB)';E={[math]::Round($_.MaximumSize/1024, 1)}} | Format-Table -AutoSize
-    }
+if ($setting) {
+    Write-Host "Configured Target (Takes effect after reboot):" -ForegroundColor Gray
+    $setting | Select-Object Name,
+        @{N='Initial(GB)';E={[math]::Round($_.InitialSize/1024, 1)}},
+        @{N='Max(GB)';E={[math]::Round($_.MaximumSize/1024, 1)}} | Format-Table -AutoSize
+}
 }
 
 function pagefileset {
-    param(
-        [Parameter(Mandatory=$true, Position=0)][string]$SizeOrAuto,
-        [Parameter(Position=1)][int]$MaxGB = 0
-    )
-    $cs = Get-WmiObject Win32_ComputerSystem
-    if ($SizeOrAuto -eq "auto") {
-        $cs.AutomaticManagedPagefile = $true
-        $cs.Put() | Out-Null
-        Write-Host "Pagefile restored to Windows automatic management (effective after reboot)." -ForegroundColor Green
-        return
-    }
-    $initMB = [int]$SizeOrAuto * 1024
-    $maxMB = if ($MaxGB -gt 0) { $MaxGB * 1024 } else { [int]([int]$SizeOrAuto * 1.5 * 1024) }
-    $cs.AutomaticManagedPagefile = $false
+param(
+    [Parameter(Mandatory=$true, Position=0)][string]$SizeOrAuto,
+    [Parameter(Position=1)][int]$MaxGB = 0
+)
+$cs = Get-WmiObject Win32_ComputerSystem
+if ($SizeOrAuto -eq "auto") {
+    $cs.AutomaticManagedPagefile = $true
     $cs.Put() | Out-Null
-    $pf = Get-WmiObject Win32_PageFileSetting | Where-Object { $_.Name -like "C:*" }
-    if (-not $pf) {
-        Set-WmiObject -Class Win32_PageFileSetting -Arguments @{ Name = "C:\pagefile.sys"; InitialSize = $initMB; MaximumSize = $maxMB } | Out-Null
-    } else {
-        $pf.InitialSize = $initMB
-        $pf.MaximumSize = $maxMB
-        $pf.Put() | Out-Null
-    }
-    Write-Host "Pagefile set to $($SizeOrAuto)GB - $([math]::Round($maxMB/1024,1))GB (effective after reboot)." -ForegroundColor Green
+    Write-Host "Pagefile restored to Windows automatic management (effective after reboot)." -ForegroundColor Green
+    return
+}
+$initMB = [int]$SizeOrAuto * 1024
+$maxMB = if ($MaxGB -gt 0) { $MaxGB * 1024 } else { [int]([int]$SizeOrAuto * 1.5 * 1024) }
+$cs.AutomaticManagedPagefile = $false
+$cs.Put() | Out-Null
+$pf = Get-WmiObject Win32_PageFileSetting | Where-Object { $_.Name -like "C:*" }
+if (-not $pf) {
+    Set-WmiObject -Class Win32_PageFileSetting -Arguments @{ Name = "C:\pagefile.sys"; InitialSize = $initMB; MaximumSize = $maxMB } | Out-Null
+} else {
+    $pf.InitialSize = $initMB
+    $pf.MaximumSize = $maxMB
+    $pf.Put() | Out-Null
+}
+Write-Host "Pagefile set to $($SizeOrAuto)GB - $([math]::Round($maxMB/1024,1))GB (effective after reboot)." -ForegroundColor Green
 }
 # Quick check Pagefile (Virtual Memory) size in MB & GB
 function pf {
-    Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N='Size(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}}
+Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N='Size(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}}
 }
 
-Set-Alias -Name vm -Value pf
+Set-Alias -Name vm -Value pf
+
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
 function www { Set-Location "C:\Program Files\WDD\" }
-
-
