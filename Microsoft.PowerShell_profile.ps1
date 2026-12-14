@@ -1,4 +1,4 @@
-# 1. Appearance & Navigation
+﻿# 1. Appearance & Navigation
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
     Import-Module -Name Terminal-Icons
 }
@@ -455,4 +455,5 @@ Set-Alias -Name vm -Value pf
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
 function www { Set-Location "C:\Program Files\WDD\" }
+
 
