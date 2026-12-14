@@ -454,4 +454,9 @@ function pf {
 Set-Alias -Name vm -Value pf
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
+<<<<<<< HEAD
 
+=======
+
+
+>>>>>>> b83ce30 (chore: update profile 2026-12-14 08:39)
