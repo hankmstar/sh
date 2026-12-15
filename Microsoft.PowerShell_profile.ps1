@@ -1,4 +1,9 @@
-﻿# 1. Appearance & Navigation
+﻿Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
+Set-Alias -Name c -Value Clear-Host
+Set-Alias -Name sshsacn -Value sshscan
+Set-Alias -Name vm -Value pf
+
+# 1. Appearance & Navigation
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
 Import-Module -Name Terminal-Icons
 }
@@ -29,9 +34,9 @@ if ($args.Count -eq 1 -and $args[0] -eq '-') {
     Microsoft.PowerShell.Management\Set-Location @args
 }
 }
-Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
-Set-Alias -Name c -Value Clear-Host
+
 function name { $env:COMPUTERNAME }
+function n { $env:COMPUTERNAME }
 
 function l { ls @args }
 
@@ -346,7 +351,7 @@ $tasks | ForEach-Object {
     $_.Tcp.Dispose()
 } | Format-Table -AutoSize
 }
-Set-Alias -Name sshsacn -Value sshscan
+
 
 # Generate (if missing), display, and copy local SSH public key to clipboard
 function sshkeyget {
@@ -480,7 +485,7 @@ function pf {
 Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N='Size(GB)';E={[math]::Round($_.AllocatedBaseSize/1024, 1)}}
 }
 
-Set-Alias -Name vm -Value pf
+
 
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
