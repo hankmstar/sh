@@ -527,6 +527,7 @@ Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, @{N
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
 function www { Set-Location "C:\Program Files\WDD" }
+function wwww { Set-Location "c:\users\user\.codex\" }
 
 # Create SMB share only when turning ON; remove it when turning OFF
 function sambaon {
