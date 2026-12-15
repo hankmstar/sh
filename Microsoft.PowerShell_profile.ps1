@@ -736,3 +736,11 @@ function portoff {
         }
     }
 }
+# 一鍵切回 PowerShell Profile 目錄
+function cdps { Set-Location (Split-Path $PROFILE) }
+
+# 或直接指定只同步 Profile（不論目前在哪個資料夾都安全）
+function pssync {
+    Push-Location (Split-Path $PROFILE)
+    try { sync } finally { Pop-Location }
+}
