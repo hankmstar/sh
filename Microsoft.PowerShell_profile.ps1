@@ -517,59 +517,31 @@ function sambaoff {
     Write-Host "Share OFF: '$Name' removed." -ForegroundColor Cyan
 }
 
-# List running processes with optional name filter, sort order, and listening TCP ports
-function pidlist {
+# Concise list of listening TCP ports and their PIDs (use pidinfo <PID> for details)
+function portlist {
     param(
-        [Parameter(Position = 0)][string]$Filter = "",
-        [ValidateSet("Pid", "Name", "Mem", "Cpu")][string]$Sort = "Pid",
-        [switch]$Port
+        [Parameter(Position = 0)][string]$Filter = ""
     )
-
-    $portMap = @{}
-    if ($Port) {
-        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-            Group-Object OwningProcess |
-            ForEach-Object {
-                $ports = ($_.Group.LocalPort | Sort-Object -Unique) -join ","
-                $portMap[[int]$_.Name] = $ports
+    Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $procName = (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+            [PSCustomObject]@{
+                Port    = $_.LocalPort
+                PID     = $_.OwningProcess
+                Process = $procName
+                Address = $_.LocalAddress
             }
-    }
-
-    $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        } |
         Where-Object {
             if (-not $Filter) { return $true }
-            ($_.Name -like "*$Filter*") -or ($_.CommandLine -like "*$Filter*")
+            ($_.Process -like "*$Filter*") -or ("$($_.Port)" -eq $Filter) -or ("$($_.PID)" -eq $Filter)
         } |
-        ForEach-Object {
-            $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
-            $memMB = if ($p) { [math]::Round($p.WorkingSet64 / 1MB, 1) } else { 0 }
-            $cpuSec = if ($p -and $p.CPU) { [math]::Round($p.CPU, 1) } else { 0 }
-            [PSCustomObject]@{
-                PID     = $_.ProcessId
-                Name    = $_.Name
-                MemMB   = $memMB
-                CPU     = $cpuSec
-                Ports   = if ($Port) { $portMap[[int]$_.ProcessId] } else { $null }
-                Command = if ($_.CommandLine) { $_.CommandLine } else { $_.ExecutablePath }
-            }
-        }
-
-    $sorted = switch ($Sort) {
-        "Name" { $procs | Sort-Object Name, PID }
-        "Mem"  { $procs | Sort-Object MemMB -Descending }
-        "Cpu"  { $procs | Sort-Object CPU -Descending }
-        default { $procs | Sort-Object PID }
-    }
-
-    if ($Port) {
-        $sorted | Format-Table PID, Name, MemMB, CPU, Ports, Command -AutoSize -Wrap
-    } else {
-        $sorted | Format-Table PID, Name, MemMB, CPU, Command -AutoSize -Wrap
-    }
+        Sort-Object Port, Address |
+        Format-Table -AutoSize
 }
 
 # Inspect process details by one or more PIDs (avoids WMI WQL 'IN' syntax error)
-function pid {
+function port {
     param(
         [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)]
         [object[]]$PidList
