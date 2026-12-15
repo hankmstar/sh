@@ -7,20 +7,36 @@ Set-Alias -Name vm -Value pf
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
 Import-Module -Name Terminal-Icons
 }
-if ((-not $PSSenderInfo) -and (Get-Command eza -ErrorAction SilentlyContinue)) {
-Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
+
+if (-not $PSSenderInfo) {
+    Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
+}
 function ls {
-$resolved = foreach ($arg in $args) {
-    if ($arg -notlike '-*' -and ($arg -match '[\*\?]')) {
-        $items = Get-ChildItem -Path $arg -Name -ErrorAction SilentlyContinue
-        if ($items) { $items } else { $arg }
-    } else {
-        $arg
+    if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
+        Get-ChildItem @args
+        return
     }
+
+    [string[]]$finalArgs = @('--icons', '--group-directories-first')
+    foreach ($arg in $args) {
+        $str = [string]$arg
+        if ($str -like '-*') {
+            $finalArgs += $str
+        } elseif ($str -match '[\*\?]') {
+            $items = Get-ChildItem -Path $str -Name -ErrorAction SilentlyContinue
+            if ($items) {
+                $finalArgs += @($items)
+            } else {
+                $finalArgs += $str
+            }
+        } else {
+            $finalArgs += $str
+        }
+    }
+
+    & eza @finalArgs
 }
-eza --icons --group-directories-first @resolved
-}
-}
+
 if (Test-Path Alias:cd) { Remove-Item Alias:cd -Force }
 function Set-LocationWithPrev {
 if ($args.Count -eq 1 -and $args[0] -eq '-') {
@@ -39,7 +55,7 @@ Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
 function name { $env:COMPUTERNAME }
 function n { $env:COMPUTERNAME }
 
-function l { ls @args }
+function l { Get-ChildItem @args }
 
 # 2. Linux File Commands
 if (Test-Path Alias:rm) { Remove-Item Alias:rm -Force }
@@ -50,7 +66,13 @@ if ($r -or $rf) { $params['Recurse'] = $true }
 if ($f -or $rf) { $params['Force'] = $true }
 Remove-Item @params -Path $Paths
 }
-function ll { Get-ChildItem @args }
+function ll {
+    if (Get-Command eza -ErrorAction SilentlyContinue) {
+        eza -la --icons --group-directories-first @args
+    } else {
+        Get-ChildItem @args
+    }
+}
 function la { Get-ChildItem -Force @args }
 function touch {
 param([Parameter(Mandatory = $true)][string]$Path)
@@ -647,23 +669,23 @@ function portkill {
     }
 
     $pids = $conns.OwningProcess | Select-Object -Unique
-    foreach ($pId in $pids) {
-        if ($pId -le 4) {
-            Write-Host "Skip system PID $pId on port $Port (use service/firewall instead)." -ForegroundColor Yellow
+    foreach ($targetPid in $pids) {
+        if ($targetPid -le 4) {
+            Write-Host "Skip system PID $targetPid on port $Port (use service/firewall instead)." -ForegroundColor Yellow
             continue
         }
-        $proc = Get-Process -Id $pId -ErrorAction SilentlyContinue
-        $procName = if ($proc) { $proc.ProcessName } else { "PID $pId" }
+        $proc = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
+        $procName = if ($proc) { $proc.ProcessName } else { "PID $targetPid" }
         if ($Force) {
-            Stop-Process -Id $pId -Force -ErrorAction SilentlyContinue
-            Write-Host "Stopped $procName (PID $pId) on port $Port." -ForegroundColor Green
+            Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+            Write-Host "Stopped $procName (PID $targetPid) on port $Port." -ForegroundColor Green
         } else {
-            $ans = Read-Host "Stop $procName (PID $pId) listening on port $Port? [y/N]"
+            $ans = Read-Host "Stop $procName (PID $targetPid) listening on port $Port? [y/N]"
             if ($ans -match '^(y|yes)$') {
-                Stop-Process -Id $pId -Force -ErrorAction SilentlyContinue
-                Write-Host "Stopped $procName (PID $pId) on port $Port." -ForegroundColor Green
+                Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+                Write-Host "Stopped $procName (PID $targetPid) on port $Port." -ForegroundColor Green
             } else {
-                Write-Host "Skipped PID $pId." -ForegroundColor Cyan
+                Write-Host "Skipped PID $targetPid." -ForegroundColor Cyan
             }
         }
     }
