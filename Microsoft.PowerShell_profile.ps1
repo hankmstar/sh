@@ -1,4 +1,4 @@
-﻿Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
+﻿
 Set-Alias -Name c -Value Clear-Host
 Set-Alias -Name sshsacn -Value sshscan
 Set-Alias -Name vm -Value pf
@@ -34,6 +34,7 @@ if ($args.Count -eq 1 -and $args[0] -eq '-') {
     Microsoft.PowerShell.Management\Set-Location @args
 }
 }
+Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
 
 function name { $env:COMPUTERNAME }
 function n { $env:COMPUTERNAME }
