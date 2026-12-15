@@ -57,10 +57,24 @@ param([Parameter(Mandatory = $true)][string]$Path)
 if (Test-Path $Path) { (Get-Item $Path).LastWriteTime = Get-Date }
 else { New-Item -ItemType File -Path $Path | Out-Null }
 }
+
 function grep {
-param([Parameter(Mandatory = $true, Position = 0)][string]$Pattern, [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Path)
-if ($Path) { Select-String -Pattern $Pattern -Path $Path }
-else { $input | Select-String -Pattern $Pattern }
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
+    [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Path,
+    [Parameter(ValueFromPipeline = $true)]$InputObject
+)
+begin { $pipeItems = @() }
+process {
+    if ($null -ne $InputObject) { $pipeItems += $InputObject }
+}
+end {
+    if ($Path) {
+        Select-String -Pattern $Pattern -Path $Path
+    } elseif ($pipeItems.Count -gt 0) {
+        $pipeItems | Out-String -Stream | Select-String -Pattern $Pattern
+    }
+}
 }
 function head {
 param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10)
