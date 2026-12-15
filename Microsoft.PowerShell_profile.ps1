@@ -484,7 +484,7 @@ Set-Alias -Name vm -Value pf
 
 function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
-function www { Set-Location "C:\Program Files\WDD\" }
+function www { Set-Location "C:\Program Files\WDD" }
 
 # Create SMB share only when turning ON; remove it when turning OFF
 function sambaon {
