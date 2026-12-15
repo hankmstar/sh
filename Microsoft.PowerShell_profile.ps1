@@ -486,76 +486,8 @@ function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
 function www { Set-Location "C:\Program Files\WDD\" }
 
-# Mount / Unmount Samba Share (\\192.168.0.111\wdd -> Y:)
-function sambaon {
-    param(
-        [string]$Drive = "Y:",
-        [string]$Share = "\\192.168.0.111\wdd",
-        [string]$User = ""
-    )
-    if (Test-Path $Drive) {
-        Write-Host "$Drive is already mounted ($Share)." -ForegroundColor Yellow
-        return
-    }
-    if ($User) {
-        net use $Drive $Share /user:$User /persistent:yes
-    } else {
-        net use $Drive $Share /persistent:yes
-    }
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Samba mounted: $Drive -> $Share" -ForegroundColor Green
-    } else {
-        Write-Host "Failed to mount $Share. Run with -User 'username' if credentials are needed." -ForegroundColor Red
-    }
-}
-
-function sambaoff {
-    param([string]$Drive = "Y:")
-    if (-not (Test-Path $Drive)) {
-        Write-Host "$Drive is not currently mounted." -ForegroundColor Yellow
-        return
-    }
-    net use $Drive /delete /y
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Samba unmounted: $Drive" -ForegroundColor Cyan
-    }
-}
-
-# Remote/Local Windows SMB Server Service Toggle (default target: 192.168.0.111)
-function smbserveron {
-    param([string]$Target = "192.168.0.111")
-    $script = {
-        Set-Service -Name LanmanServer -StartupType Automatic
-        Start-Service LanmanServer
-        Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
-        Get-Service LanmanServer | Select-Object Name, Status, StartType
-    }
-    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
-        & $script
-    } else {
-        Invoke-Command -ComputerName $Target -ScriptBlock $script
-    }
-    Write-Host "SMB Server is ON ($Target)" -ForegroundColor Green
-}
-
-function smbserveroff {
-    param([string]$Target = "192.168.0.111")
-    $script = {
-        Stop-Service LanmanServer -Force
-        Set-Service -Name LanmanServer -StartupType Disabled
-        Disable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
-        Get-Service LanmanServer | Select-Object Name, Status, StartType
-    }
-    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
-        & $script
-    } else {
-        Invoke-Command -ComputerName $Target -ScriptBlock $script
-    }
-    Write-Host "SMB Server is OFF ($Target)" -ForegroundColor Cyan
-}
-
 # Create SMB share only when turning ON; remove it when turning OFF
-function smbshareon {
+function sambaon {
     param(
         [string]$Path = "C:\Program Files\WDD",
         [string]$Name = "WDD",
@@ -573,7 +505,7 @@ function smbshareon {
     Write-Host "Share ON: \\$env:COMPUTERNAME\$Name -> $Path" -ForegroundColor Green
 }
 
-function smbshareoff {
+function sambaoff {
     param(
         [string]$Name = "WDD"
     )
@@ -585,3 +517,80 @@ function smbshareoff {
     Write-Host "Share OFF: '$Name' removed." -ForegroundColor Cyan
 }
 
+# List running processes with optional name filter, sort order, and listening TCP ports
+function pidlist {
+    param(
+        [Parameter(Position = 0)][string]$Filter = "",
+        [ValidateSet("Pid", "Name", "Mem", "Cpu")][string]$Sort = "Pid",
+        [switch]$Port
+    )
+
+    $portMap = @{}
+    if ($Port) {
+        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Group-Object OwningProcess |
+            ForEach-Object {
+                $ports = ($_.Group.LocalPort | Sort-Object -Unique) -join ","
+                $portMap[[int]$_.Name] = $ports
+            }
+    }
+
+    $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            if (-not $Filter) { return $true }
+            ($_.Name -like "*$Filter*") -or ($_.CommandLine -like "*$Filter*")
+        } |
+        ForEach-Object {
+            $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+            $memMB = if ($p) { [math]::Round($p.WorkingSet64 / 1MB, 1) } else { 0 }
+            $cpuSec = if ($p -and $p.CPU) { [math]::Round($p.CPU, 1) } else { 0 }
+            [PSCustomObject]@{
+                PID     = $_.ProcessId
+                Name    = $_.Name
+                MemMB   = $memMB
+                CPU     = $cpuSec
+                Ports   = if ($Port) { $portMap[[int]$_.ProcessId] } else { $null }
+                Command = if ($_.CommandLine) { $_.CommandLine } else { $_.ExecutablePath }
+            }
+        }
+
+    $sorted = switch ($Sort) {
+        "Name" { $procs | Sort-Object Name, PID }
+        "Mem"  { $procs | Sort-Object MemMB -Descending }
+        "Cpu"  { $procs | Sort-Object CPU -Descending }
+        default { $procs | Sort-Object PID }
+    }
+
+    if ($Port) {
+        $sorted | Format-Table PID, Name, MemMB, CPU, Ports, Command -AutoSize -Wrap
+    } else {
+        $sorted | Format-Table PID, Name, MemMB, CPU, Command -AutoSize -Wrap
+    }
+}
+
+# Inspect process details by one or more PIDs (avoids WMI WQL 'IN' syntax error)
+function pid {
+    param(
+        [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)]
+        [object[]]$PidList
+    )
+    $ids = @(
+        foreach ($item in $PidList) {
+            foreach ($token in ($item -split '[,\s]+')) {
+                $trimmed = $token.Trim()
+                if ($trimmed -match '^\d+$') { [int]$trimmed }
+            }
+        }
+    ) | Select-Object -Unique
+
+    if (-not $ids) {
+        Write-Host "Please provide valid numeric PID(s), e.g.: pidinfo 21904, 15736" -ForegroundColor Yellow
+        return
+    }
+
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -in $ids } |
+        Sort-Object ProcessId |
+        Select-Object ProcessId, Name, ExecutablePath, CommandLine |
+        Format-List
+}
