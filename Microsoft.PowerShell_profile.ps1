@@ -31,6 +31,8 @@ if ($args.Count -eq 1 -and $args[0] -eq '-') {
 }
 Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
 Set-Alias -Name c -Value Clear-Host
+function name { $env:COMPUTERNAME }
+
 function l { ls @args }
 
 # 2. Linux File Commands
@@ -484,7 +486,73 @@ function w { Set-Location "C:\shell" }
 function ww { Set-Location "C:\docker\shell" }
 function www { Set-Location "C:\Program Files\WDD\" }
 
+# Mount / Unmount Samba Share (\\192.168.0.111\wdd -> Y:)
+function sambaon {
+    param(
+        [string]$Drive = "Y:",
+        [string]$Share = "\\192.168.0.111\wdd",
+        [string]$User = ""
+    )
+    if (Test-Path $Drive) {
+        Write-Host "$Drive is already mounted ($Share)." -ForegroundColor Yellow
+        return
+    }
+    if ($User) {
+        net use $Drive $Share /user:$User /persistent:yes
+    } else {
+        net use $Drive $Share /persistent:yes
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Samba mounted: $Drive -> $Share" -ForegroundColor Green
+    } else {
+        Write-Host "Failed to mount $Share. Run with -User 'username' if credentials are needed." -ForegroundColor Red
+    }
+}
 
+function sambaoff {
+    param([string]$Drive = "Y:")
+    if (-not (Test-Path $Drive)) {
+        Write-Host "$Drive is not currently mounted." -ForegroundColor Yellow
+        return
+    }
+    net use $Drive /delete /y
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Samba unmounted: $Drive" -ForegroundColor Cyan
+    }
+}
+
+# Remote/Local Windows SMB Server Service Toggle (default target: 192.168.0.111)
+function smbserveron {
+    param([string]$Target = "192.168.0.111")
+    $script = {
+        Set-Service -Name LanmanServer -StartupType Automatic
+        Start-Service LanmanServer
+        Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
+        Get-Service LanmanServer | Select-Object Name, Status, StartType
+    }
+    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+        & $script
+    } else {
+        Invoke-Command -ComputerName $Target -ScriptBlock $script
+    }
+    Write-Host "SMB Server is ON ($Target)" -ForegroundColor Green
+}
+
+function smbserveroff {
+    param([string]$Target = "192.168.0.111")
+    $script = {
+        Stop-Service LanmanServer -Force
+        Set-Service -Name LanmanServer -StartupType Disabled
+        Disable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
+        Get-Service LanmanServer | Select-Object Name, Status, StartType
+    }
+    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+        & $script
+    } else {
+        Invoke-Command -ComputerName $Target -ScriptBlock $script
+    }
+    Write-Host "SMB Server is OFF ($Target)" -ForegroundColor Cyan
+}
 
 
 
