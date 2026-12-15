@@ -540,29 +540,58 @@ function portlist {
         Format-Table -AutoSize
 }
 
-# Inspect process details by one or more PIDs (avoids WMI WQL 'IN' syntax error)
+# Inspect process & listening info by Port(s), PID(s), or Process name
 function port {
     param(
         [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)]
-        [object[]]$PidList
+        [object[]]$Query
     )
-    $ids = @(
-        foreach ($item in $PidList) {
-            foreach ($token in ($item -split '[,\s]+')) {
-                $trimmed = $token.Trim()
-                if ($trimmed -match '^\d+$') { [int]$trimmed }
+    $tokens = @(
+        foreach ($item in $Query) {
+            foreach ($t in ($item -split '[,\s]+')) {
+                $trimmed = $t.Trim()
+                if ($trimmed) { $trimmed }
             }
         }
     ) | Select-Object -Unique
 
-    if (-not $ids) {
-        Write-Host "Please provide valid numeric PID(s), e.g.: pidinfo 21904, 15736" -ForegroundColor Yellow
-        return
-    }
+    $listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue
+    $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
 
-    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.ProcessId -in $ids } |
-        Sort-Object ProcessId |
-        Select-Object ProcessId, Name, ExecutablePath, CommandLine |
-        Format-List
+    foreach ($tok in $tokens) {
+        $matchedPorts = @()
+        $targetPids = @()
+
+        if ($tok -match '^\d+$') {
+            $num = [int]$tok
+            $matchedPorts = @($listeners | Where-Object { $_.LocalPort -eq $num })
+            if ($matchedPorts.Count -gt 0) {
+                $targetPids = @($matchedPorts.OwningProcess | Select-Object -Unique)
+            } else {
+                $targetPids = @($num)
+            }
+        } else {
+            $matchedProcs = @($procs | Where-Object { $_.Name -like "*$tok*" -or $_.CommandLine -like "*$tok*" })
+            $targetPids = @($matchedProcs.ProcessId | Select-Object -Unique)
+            $matchedPorts = @($listeners | Where-Object { $_.OwningProcess -in $targetPids })
+        }
+
+        if ($matchedPorts.Count -gt 0) {
+            $matchedPorts | Sort-Object LocalPort, LocalAddress | ForEach-Object {
+                $p = $procs | Where-Object { $_.ProcessId -eq $_.OwningProcess } | Select-Object -First 1
+                [PSCustomObject]@{
+                    Port        = $_.LocalPort
+                    Address     = $_.LocalAddress
+                    PID         = $_.OwningProcess
+                    Name        = $p.Name
+                    CommandLine = if ($p.CommandLine) { $p.CommandLine } else { $p.ExecutablePath }
+                }
+            } | Format-List
+        } elseif ($targetPids.Count -gt 0) {
+            $procs | Where-Object { $_.ProcessId -in $targetPids } | Sort-Object ProcessId |
+                Select-Object ProcessId, Name, ExecutablePath, CommandLine | Format-List
+        } else {
+            Write-Host "No listening port or process found for: $tok" -ForegroundColor Yellow
+        }
+    }
 }
