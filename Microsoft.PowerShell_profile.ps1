@@ -744,3 +744,22 @@ function pssync {
     Push-Location (Split-Path $PROFILE)
     try { sync } finally { Pop-Location }
 }
+
+# 1. 找出最近修改的檔案（預設看當前目錄，加 -r 連子目錄一起翻）
+function recent {
+    param(
+        [int]$Count = 15,
+        [Alias('r')][switch]$Recurse
+    )
+    Get-ChildItem -File -Force -Recurse:$Recurse |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First $Count LastWriteTime, @{N='Size(KB)';E={[math]::Round($_.Length/1KB,1)}}, @{N='Path';E={ if ($Recurse) { $_.FullName } else { $_.Name } }}
+}
+
+# 2. 專屬快捷別名：直接遞迴找出所有子資料夾中最新的 15 個檔案
+function recentall {
+    param([int]$Count = 15)
+    Get-ChildItem -File -Recurse -Force |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First $Count LastWriteTime, FullName
+}
