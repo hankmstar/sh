@@ -557,6 +557,10 @@ function port {
 
     $listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue
     $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
+    $procMap = @{}
+    foreach ($pr in $procs) {
+        $procMap[[int]$pr.ProcessId] = $pr
+    }
 
     foreach ($tok in $tokens) {
         $matchedPorts = @()
@@ -578,18 +582,32 @@ function port {
 
         if ($matchedPorts.Count -gt 0) {
             $matchedPorts | Sort-Object LocalPort, LocalAddress | ForEach-Object {
-                $p = $procs | Where-Object { $_.ProcessId -eq $_.OwningProcess } | Select-Object -First 1
+                $connPid = [int]$_.OwningProcess
+                $p = $procMap[$connPid]
+                $exePath = if ($p -and $p.ExecutablePath) { $p.ExecutablePath } else {
+                    (Get-Process -Id $connPid -ErrorAction SilentlyContinue).Path
+                }
                 [PSCustomObject]@{
                     Port        = $_.LocalPort
                     Address     = $_.LocalAddress
-                    PID         = $_.OwningProcess
-                    Name        = $p.Name
-                    CommandLine = if ($p.CommandLine) { $p.CommandLine } else { $p.ExecutablePath }
+                    PID         = $connPid
+                    Name        = if ($p) { $p.Name } else { "" }
+                    Path        = if ($exePath) { $exePath } else { "(access denied or system)" }
+                    CommandLine = if ($p -and $p.CommandLine) { $p.CommandLine } else { "" }
                 }
             } | Format-List
         } elseif ($targetPids.Count -gt 0) {
-            $procs | Where-Object { $_.ProcessId -in $targetPids } | Sort-Object ProcessId |
-                Select-Object ProcessId, Name, ExecutablePath, CommandLine | Format-List
+            $targetPids | Sort-Object | ForEach-Object {
+                $p = $procMap[[int]$_]
+                if ($p) {
+                    [PSCustomObject]@{
+                        ProcessId      = $p.ProcessId
+                        Name           = $p.Name
+                        Path           = $p.ExecutablePath
+                        CommandLine    = $p.CommandLine
+                    }
+                }
+            } | Format-List
         } else {
             Write-Host "No listening port or process found for: $tok" -ForegroundColor Yellow
         }
