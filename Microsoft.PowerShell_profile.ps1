@@ -121,7 +121,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 if (-not $PSSenderInfo) {
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }
-if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
+# if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name PSReadLine)) {
 Import-Module PSReadLine
 if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {

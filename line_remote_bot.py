@@ -1094,7 +1094,7 @@ class WebhookHandler(BaseHTTPRequestHandler):
                     if cmd in ("id", "groupid"):
                         reply_line(rtoken, f"🆔 目前群組 ID：\n{gid}")
                         continue
-                    # 新增自訂指令範例：放在這裡，維持相同縮排
+                    # hank add
                     if cmd in ("ping", "測試"):
                         reply_line(rtoken, "🏓 線上正常運作中！")
                         continue
