@@ -554,5 +554,34 @@ function smbserveroff {
     Write-Host "SMB Server is OFF ($Target)" -ForegroundColor Cyan
 }
 
+# Create SMB share only when turning ON; remove it when turning OFF
+function smbshareon {
+    param(
+        [string]$Path = "C:\Program Files\WDD",
+        [string]$Name = "WDD",
+        [string]$Access = "Everyone"
+    )
+    if (-not (Test-Path $Path)) {
+        Write-Host "Path not found: $Path" -ForegroundColor Red
+        return
+    }
+    if (Get-SmbShare -Name $Name -ErrorAction SilentlyContinue) {
+        Write-Host "Share '$Name' already exists." -ForegroundColor Yellow
+        return
+    }
+    New-SmbShare -Name $Name -Path $Path -FullAccess $Access | Out-Null
+    Write-Host "Share ON: \\$env:COMPUTERNAME\$Name -> $Path" -ForegroundColor Green
+}
 
+function smbshareoff {
+    param(
+        [string]$Name = "WDD"
+    )
+    if (-not (Get-SmbShare -Name $Name -ErrorAction SilentlyContinue)) {
+        Write-Host "Share '$Name' is not active." -ForegroundColor Yellow
+        return
+    }
+    Remove-SmbShare -Name $Name -Force
+    Write-Host "Share OFF: '$Name' removed." -ForegroundColor Cyan
+}
 
