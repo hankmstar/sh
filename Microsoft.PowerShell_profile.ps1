@@ -613,3 +613,106 @@ function port {
         }
     }
 }
+
+# Stop process(es) listening on a given TCP port
+function portkill {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][int]$Port,
+        [switch]$Force
+    )
+    $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    if (-not $conns) {
+        Write-Host "No listening process found on port $Port." -ForegroundColor Yellow
+        return
+    }
+
+    $pids = $conns.OwningProcess | Select-Object -Unique
+    foreach ($pId in $pids) {
+        if ($pId -le 4) {
+            Write-Host "Skip system PID $pId on port $Port (use service/firewall instead)." -ForegroundColor Yellow
+            continue
+        }
+        $proc = Get-Process -Id $pId -ErrorAction SilentlyContinue
+        $procName = if ($proc) { $proc.ProcessName } else { "PID $pId" }
+        if ($Force) {
+            Stop-Process -Id $pId -Force -ErrorAction SilentlyContinue
+            Write-Host "Stopped $procName (PID $pId) on port $Port." -ForegroundColor Green
+        } else {
+            $ans = Read-Host "Stop $procName (PID $pId) listening on port $Port? [y/N]"
+            if ($ans -match '^(y|yes)$') {
+                Stop-Process -Id $pId -Force -ErrorAction SilentlyContinue
+                Write-Host "Stopped $procName (PID $pId) on port $Port." -ForegroundColor Green
+            } else {
+                Write-Host "Skipped PID $pId." -ForegroundColor Cyan
+            }
+        }
+    }
+}
+
+# Block inbound connections to port(s) via Windows Firewall without stopping the process
+function porton {
+    param(
+        [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)]
+        [object[]]$Ports,
+        [ValidateSet("TCP", "UDP")][string]$Protocol = "TCP"
+    )
+    $nums = @(
+        foreach ($item in $Ports) {
+            foreach ($tok in ($item -split '[,\s]+')) {
+                $t = $tok.Trim()
+                if ($t -match '^\d+$') { [int]$t }
+            }
+        }
+    ) | Select-Object -Unique
+
+    if (-not $nums) {
+        Write-Host "Please provide valid port number(s), e.g.: porton 8766" -ForegroundColor Yellow
+        return
+    }
+
+    foreach ($p in $nums) {
+        $ruleName = "ProfileBlock-$Protocol-$p"
+        Remove-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
+        New-NetFirewallRule -Name $ruleName `
+            -DisplayName "Block $Protocol Port $p (Profile)" `
+            -Direction Inbound `
+            -Protocol $Protocol `
+            -LocalPort $p `
+            -Action Block `
+            -Enabled True | Out-Null
+        Write-Host "Port ON (Blocked): $Protocol $p [$ruleName]" -ForegroundColor Green
+    }
+}
+
+# Remove firewall block rule(s) added by porton to allow connections again
+function portoff {
+    param(
+        [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)]
+        [object[]]$Ports,
+        [ValidateSet("TCP", "UDP")][string]$Protocol = "TCP"
+    )
+    $nums = @(
+        foreach ($item in $Ports) {
+            foreach ($tok in ($item -split '[,\s]+')) {
+                $t = $tok.Trim()
+                if ($t -match '^\d+$') { [int]$t }
+            }
+        }
+    ) | Select-Object -Unique
+
+    if (-not $nums) {
+        Write-Host "Please provide valid port number(s), e.g.: portoff 8766" -ForegroundColor Yellow
+        return
+    }
+
+    foreach ($p in $nums) {
+        $ruleName = "ProfileBlock-$Protocol-$p"
+        $existing = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
+        if ($existing) {
+            Remove-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
+            Write-Host "Port OFF (Unblocked): $Protocol $p [$ruleName]" -ForegroundColor Cyan
+        } else {
+            Write-Host "No block rule found for $Protocol $p." -ForegroundColor Yellow
+        }
+    }
+}
