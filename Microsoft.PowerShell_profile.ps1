@@ -786,3 +786,56 @@ function recentall {
         Sort-Object LastWriteTime -Descending |
         Select-Object -First $Count LastWriteTime, FullName
 }
+
+function note {
+    param(
+        [Parameter(ValueFromRemainingArguments=$true)]
+        [string[]]$text
+    )
+    if (-not $text) {
+        Write-Host "⚠️ 請輸入要記錄的內容，例如：note 記得確認 Docker 狀態" -ForegroundColor Yellow
+        return
+    }
+    $joinedText = $text -join " "
+    $timestamp = Get-Date -Format "HH:mm"
+    obsidian daily:append content="- [$timestamp] $joinedText" silent
+    Write-Host "📝 [$timestamp] 已寫入今日 Daily Note：$joinedText" -ForegroundColor Cyan
+}
+
+function todo {
+    param(
+        [Parameter(ValueFromRemainingArguments=$true)]
+        [string[]]$text
+    )
+    if (-not $text) {
+        Write-Host "⚠️ 請輸入待辦內容，例如：todo 重啟 line-tunnel 容器" -ForegroundColor Yellow
+        return
+    }
+    $joinedText = $text -join " "
+    $timestamp = Get-Date -Format "HH:mm"
+    obsidian daily:append content="- [ ] [$timestamp] $joinedText" silent
+    Write-Host "✅ [$timestamp] 已新增待辦至今日 Daily Note：$joinedText" -ForegroundColor Green
+}
+
+function status {
+    param(
+        [string]$target = "處理中"
+    )
+    # 查詢目前作用中的 Base 資料庫（若未開啟 Base 分頁，則需確保 Obsidian 停留在「專案追蹤」分頁）
+    $raw = obsidian base:query format=json 2>$null
+    if (-not $raw) {
+        Write-Host "⚠️ 無法取得資料庫內容，請確認 Obsidian 視窗目前停留在「專案追蹤」分頁。" -ForegroundColor Yellow
+        return
+    }
+
+    $items = $raw | ConvertFrom-Json
+    $matched = $items | Where-Object { $_.狀態 -eq $target }
+
+    if (-not $matched) {
+        Write-Host "✅ 目前沒有狀態為「$target」的筆記。" -ForegroundColor Green
+        return
+    }
+
+    Write-Host "📋 狀態為「$target」的筆記清單：" -ForegroundColor Cyan
+    $matched | Select-Object @{Name="筆記名稱";Expression={$_.name}}, @{Name="服務類型";Expression={$_.服務類型}}, @{Name="路徑";Expression={$_.path}} | Format-Table -AutoSize
+}
