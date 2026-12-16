@@ -913,3 +913,26 @@ function clip2note {
     "# $title`n`n建立時間：$(Get-Date -Format 'yyyy-MM-dd HH:mm')`n`n$clip" | Out-File -FilePath $outFile -Encoding UTF8
     Write-Host "📋 已將剪貼簿存為筆記：$title" -ForegroundColor Cyan
 }
+
+# 在 111 主機的 $PROFILE 加入此函式
+function clip {
+    param([Parameter(ValueFromPipeline=$true)] $pipeInput)
+    begin { $buffer = @() }
+    process { if ($null -ne $pipeInput) { $buffer += $pipeInput } }
+    end {
+        $cleaned = $buffer | Where-Object { $_.ToString().Trim() -ne "" } | ForEach-Object {
+            $line = $_.ToString()
+            if ($line.Trim().StartsWith('{')) {
+                try {
+                    $obj = $line | ConvertFrom-Json
+                    if ($obj.payload.base_instructions) { $obj.payload.base_instructions = "(已省略)" }
+                    if ($obj.payload.encrypted_content) { $obj.payload.encrypted_content = "(已省略)" }
+                    return ($obj | ConvertTo-Json -Depth 6)
+                } catch { return $line }
+            }
+            return $line
+        }
+        ($cleaned -join "`n") | Set-Clipboard
+        Write-Host "📋 已瘦身並同步至本機剪貼簿，請切回本機按速記熱鍵！" -ForegroundColor Green
+    }
+}
