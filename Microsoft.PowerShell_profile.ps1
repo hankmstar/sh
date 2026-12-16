@@ -789,17 +789,39 @@ function recentall {
 
 function note {
     param(
-        [Parameter(ValueFromRemainingArguments=$true)]
-        [string[]]$text
+        [string]$title,
+        [string]$body,
+        [Parameter(ValueFromPipeline=$true)] $pipeInput
     )
-    if (-not $text) {
-        Write-Host "⚠️ 請輸入要記錄的內容，例如：note 記得確認 Docker 狀態" -ForegroundColor Yellow
-        return
+    begin {
+        $buffer = @()
     }
-    $joinedText = $text -join " "
-    $timestamp = Get-Date -Format "HH:mm"
-    obsidian daily:append content="- [$timestamp] $joinedText" silent
-    Write-Host "📝 [$timestamp] 已寫入今日 Daily Note：$joinedText" -ForegroundColor Cyan
+    process {
+        if ($null -ne $pipeInput) {
+            $buffer += $pipeInput
+        }
+    }
+    end {
+        $vaultDir = obsidian vault info=path
+        $now = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+
+        # 模式 A：從管線接收資料（例如 cat $PROFILE | note "備份設定檔"）
+        if ($buffer.Count -gt 0) {
+            $noteTitle = if ($title) { $title } else { "終端機輸出_" + (Get-Date -Format "yyyyMMdd_HHmmss") }
+            $text = ($buffer | Out-String).Trim()
+            $outFile = Join-Path $vaultDir "$noteTitle.md"
+            "建立時間：$now`n`n``````text`n$text`n``````" | Out-File -FilePath $outFile -Encoding UTF8
+            Write-Host "📝 已將管線內容存為筆記：$noteTitle.md" -ForegroundColor Cyan
+            return
+        }
+
+        # 模式 B：維持原本直接傳入參數的用法（例如 note "標題" "內容"）
+        if ($title) {
+            $outFile = Join-Path $vaultDir "$title.md"
+            "建立時間：$now`n`n$body" | Out-File -FilePath $outFile -Encoding UTF8
+            Write-Host "📝 已建立筆記：$title.md" -ForegroundColor Cyan
+        }
+    }
 }
 
 function todo {
@@ -821,10 +843,11 @@ function status {
     param(
         [string]$target = "處理中"
     )
-    # 查詢目前作用中的 Base 資料庫（若未開啟 Base 分頁，則需確保 Obsidian 停留在「專案追蹤」分頁）
-    $raw = obsidian base:query format=json 2>$null
-    if (-not $raw) {
-        Write-Host "⚠️ 無法取得資料庫內容，請確認 Obsidian 視窗目前停留在「專案追蹤」分頁。" -ForegroundColor Yellow
+    # 直接指定 path="專案追蹤.base"，不依賴目前開啟的分頁，並合併標準錯誤輸出以利檢查
+    $raw = obsidian base:query path="專案追蹤.base" format=json 2>&1 | Out-String
+
+    if ($raw -match "^Error:" -or [string]::IsNullOrWhiteSpace($raw)) {
+        Write-Host "⚠️ 無法讀取資料庫（請確認 Obsidian App 已開啟，且存在「專案追蹤.base」）：`n$($raw.Trim())" -ForegroundColor Yellow
         return
     }
 
@@ -838,4 +861,55 @@ function status {
 
     Write-Host "📋 狀態為「$target」的筆記清單：" -ForegroundColor Cyan
     $matched | Select-Object @{Name="筆記名稱";Expression={$_.name}}, @{Name="服務類型";Expression={$_.服務類型}}, @{Name="路徑";Expression={$_.path}} | Format-Table -AutoSize
+}
+
+function done {
+    param([string]$fileName)
+    if (-not $fileName) {
+        Write-Host "⚠️ 請輸入要結案的筆記名稱，例如：done '2026-12-16 除錯紀錄'" -ForegroundColor Yellow
+        return
+    }
+    $now = Get-Date -Format "yyyy-MM-dd HH:mm"
+    obsidian property:set file="$fileName" name="狀態" value="已完成"
+    obsidian append file="$fileName" content="`n- [$now] ✅ 已結案完成" silent
+    Write-Host "🎉 「$fileName」已標記為已完成！" -ForegroundColor Green
+}
+
+function logerr {
+    param(
+        [string]$title = "終端機異常紀錄",
+        [Parameter(ValueFromPipeline=$true)] $inputData
+    )
+    begin { $buffer = @() }
+    process { $buffer += $inputData }
+    end {
+        $now = Get-Date -Format "yyyy-MM-dd_HHmm"
+        $fileName = "${now}_${title}"
+        $logText = ($buffer | Out-String).Trim()
+        $content = "# $title`n`n發生時間：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n`n``````text`n$logText`n``````"
+        
+        obsidian create name="$fileName" content="$content" silent
+        obsidian property:set file="$fileName" name="狀態" value="處理中"
+        obsidian property:set file="$fileName" name="服務類型" value="除錯追蹤"
+        Write-Host "🚨 已建立除錯筆記並列入追蹤：$fileName" -ForegroundColor Red
+    }
+}
+
+function fnote {
+    param([string]$keyword)
+    if (-not $keyword) { return }
+    Write-Host "🔍 搜尋關鍵字：$keyword" -ForegroundColor Cyan
+    obsidian search:context query="$keyword"
+}
+
+# 可以直接加進你的 $PROFILE 裡
+function clip2note {
+    param([string]$title = "剪貼簿速記_$(Get-Date -Format 'HHmm')")
+    $clip = Get-Clipboard -Raw
+    if (-not $clip) { Write-Host "⚠️ 剪貼簿是空的" -ForegroundColor Yellow; return }
+    
+    $vaultDir = obsidian vault info=path
+    $outFile = Join-Path $vaultDir "$title.md"
+    "# $title`n`n建立時間：$(Get-Date -Format 'yyyy-MM-dd HH:mm')`n`n$clip" | Out-File -FilePath $outFile -Encoding UTF8
+    Write-Host "📋 已將剪貼簿存為筆記：$title" -ForegroundColor Cyan
 }
