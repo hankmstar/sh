@@ -1013,14 +1013,10 @@ function source {
     }
 }
 
-function source {
-    param([Parameter(Mandatory = $true)][string]$Path)
-    if (Test-Path $Path) {
-        . $Path
-        Write-Host "Reloaded: $Path" -ForegroundColor Green
-    } else {
-        Write-Host "File not found: $Path" -ForegroundColor Red
-    }
+function reload {
+    . $PROFILE
+    Write-Host "Profile reloaded!" -ForegroundColor Green
 }
+
 
 
