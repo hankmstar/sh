@@ -1083,7 +1083,7 @@ function dgrep {
     docker exec saturn-open_notebook-1 grep -rn $Pattern $Path
 }
 
-function cmds {
+function global:cmds {
     param([string]$Prefix = "")
     Get-Command -CommandType Function |
         Where-Object {
