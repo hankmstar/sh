@@ -1078,7 +1078,15 @@ function dps {
 function dgrep {
     param(
         [Parameter(Mandatory=$true)][string]$Pattern,
-        [string]$Path = "/app/commands/source_commands.py"
+        [string]$Path = "/app/commands"
     )
-    docker exec saturn-open_notebook-1 grep -n $Pattern $Path
+    docker exec saturn-open_notebook-1 grep -rn $Pattern $Path
+}
+
+function cmds {
+    Get-Command -CommandType Function |
+        Where-Object { $_.ScriptBlock.File -eq $PROFILE } |
+        Select-Object Name |
+        Sort-Object Name |
+        Format-Wide -Column 4
 }
