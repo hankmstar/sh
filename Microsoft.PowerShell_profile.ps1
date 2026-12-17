@@ -130,6 +130,7 @@ if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
         Set-PSReadLineOption -PredictionViewStyle InlineView
     } catch {}
 }
+Set-PSReadLineOption -HistorySearchCursorMovesToEnd
 Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
 Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
