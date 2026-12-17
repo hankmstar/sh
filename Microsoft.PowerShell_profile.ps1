@@ -1002,3 +1002,25 @@ function notefind {
     }
 }
 Set-Alias -Name nf -Value notefind -Force
+
+function source {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (Test-Path $Path) {
+        . $Path
+        Write-Host "Reloaded: $Path" -ForegroundColor Green
+    } else {
+        Write-Host "File not found: $Path" -ForegroundColor Red
+    }
+}
+
+function source {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (Test-Path $Path) {
+        . $Path
+        Write-Host "Reloaded: $Path" -ForegroundColor Green
+    } else {
+        Write-Host "File not found: $Path" -ForegroundColor Red
+    }
+}
+
+
