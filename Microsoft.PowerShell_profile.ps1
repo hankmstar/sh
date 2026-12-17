@@ -1084,8 +1084,12 @@ function dgrep {
 }
 
 function cmds {
+    param([string]$Prefix = "")
     Get-Command -CommandType Function |
-        Where-Object { $_.ScriptBlock.File -eq $PROFILE } |
+        Where-Object {
+            $_.ScriptBlock.File -eq $PROFILE -and
+            (-not $Prefix -or $_.Name -like "$Prefix*")
+        } |
         Select-Object Name |
         Sort-Object Name |
         Format-Wide -Column 4
