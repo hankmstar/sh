@@ -1039,4 +1039,46 @@ function logAll {
     finally { Pop-Location }
 }
 
+# === Saturn Docker 常用快捷指令 ===
 
+# 查看 saturn-open_notebook-1 最新 log（預設 30 行，也可自訂行數，例如：dlog 100）
+function dlog {
+    param([int]$Tail = 30)
+    docker logs --tail $Tail saturn-open_notebook-1
+}
+
+# 即時追蹤 saturn-open_notebook-1 的 log（按 Ctrl+C 結束）
+function dlogf {
+    docker logs -f --tail 50 saturn-open_notebook-1
+}
+
+# 查看容器即時 CPU / 記憶體使用率（判斷背景 Embedding 跑完了沒）
+function dstat {
+    docker stats --no-stream saturn-open_notebook-1
+}
+
+# 快速重啟容器（只改掛載檔案時用）
+function drestart {
+    docker restart saturn-open_notebook-1
+}
+
+# 重建映像檔並啟動 open_notebook（改了後端程式碼或 package.json 時用）
+function drebuild {
+    Push-Location "C:\docker\saturn"
+    docker compose up -d --build open_notebook
+    Pop-Location
+}
+
+# 檢查所有容器狀態
+function dps {
+    docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+}
+
+# 搜尋容器內特定檔案的關鍵字（例如：dgrep NotFoundError）
+function dgrep {
+    param(
+        [Parameter(Mandatory=$true)][string]$Pattern,
+        [string]$Path = "/app/commands/source_commands.py"
+    )
+    docker exec saturn-open_notebook-1 grep -n $Pattern $Path
+}
