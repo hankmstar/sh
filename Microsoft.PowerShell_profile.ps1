@@ -1018,5 +1018,25 @@ function reload {
     Write-Host "Profile reloaded!" -ForegroundColor Green
 }
 
+# 即時看 open_notebook 的 log
+function logNB {
+    Push-Location "C:\docker\saturn"
+    try { docker compose logs -f --tail=50 open_notebook }
+    finally { Pop-Location }
+}
+
+# 即時看 surrealdb 的 log
+function logDB {
+    Push-Location "C:\docker\saturn"
+    try { docker compose logs -f --tail=50 surrealdb }
+    finally { Pop-Location }
+}
+
+# 同時看兩個的 log
+function logAll {
+    Push-Location "C:\docker\saturn"
+    try { docker compose logs -f --tail=30 open_notebook surrealdb }
+    finally { Pop-Location }
+}
 
 
