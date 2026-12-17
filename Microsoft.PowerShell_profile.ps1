@@ -1019,17 +1019,19 @@ function reload {
     Write-Host "Profile reloaded!" -ForegroundColor Green
 }
 
-# 即時看 open_notebook 的 log
+# 即時看 open_notebook 的 log（預設 50 筆，可用 logNB 100 指定）
 function logNB {
+    param([int]$lines = 50)
     Push-Location "C:\docker\saturn"
-    try { docker compose logs -f --tail=50 open_notebook }
+    try { docker compose logs -f --tail=$lines open_notebook }
     finally { Pop-Location }
 }
 
-# 即時看 surrealdb 的 log
+# 即時看 surrealdb 的 log（預設 50 筆，可用 logDB 100 指定）
 function logDB {
+    param([int]$lines = 50)
     Push-Location "C:\docker\saturn"
-    try { docker compose logs -f --tail=50 surrealdb }
+    try { docker compose logs -f --tail=$lines surrealdb }
     finally { Pop-Location }
 }
 
@@ -1094,4 +1096,9 @@ function global:cmds {
         Select-Object Name |
         Sort-Object Name |
         Format-Wide -Column 4
+}
+
+function show {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    (Get-Command $Name -ErrorAction Stop).Definition
 }
