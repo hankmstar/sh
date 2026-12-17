@@ -1019,19 +1019,31 @@ function reload {
     Write-Host "Profile reloaded!" -ForegroundColor Green
 }
 
-# 即時看 open_notebook 的 log（預設 50 筆，可用 logNB 100 指定）
+# 不帶數字：即時追蹤 (-f)；帶數字（如 logNB 100）：只看最後 N 筆就結束
 function logNB {
-    param([int]$lines = 50)
+    param([int]$lines)
     Push-Location "C:\docker\saturn"
-    try { docker compose logs -f --tail=$lines open_notebook }
+    try {
+        if ($lines -gt 0) {
+            docker compose logs --tail=$lines open_notebook
+        } else {
+            docker compose logs -f --tail=50 open_notebook
+        }
+    }
     finally { Pop-Location }
 }
 
-# 即時看 surrealdb 的 log（預設 50 筆，可用 logDB 100 指定）
+# logDB 也一樣的用法
 function logDB {
-    param([int]$lines = 50)
+    param([int]$lines)
     Push-Location "C:\docker\saturn"
-    try { docker compose logs -f --tail=$lines surrealdb }
+    try {
+        if ($lines -gt 0) {
+            docker compose logs --tail=$lines surrealdb
+        } else {
+            docker compose logs -f --tail=50 surrealdb
+        }
+    }
     finally { Pop-Location }
 }
 
