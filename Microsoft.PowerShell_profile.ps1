@@ -936,3 +936,69 @@ function clip {
         Write-Host "📋 已瘦身並同步至本機剪貼簿，請切回本機按速記熱鍵！" -ForegroundColor Green
     }
 }
+
+function notefind {
+    param([string]$keyword)
+    if ([string]::IsNullOrWhiteSpace($keyword)) {
+        Write-Host "⚠️ 請輸入要搜尋的關鍵字，例如：notefind 容器狀態看板" -ForegroundColor Yellow
+        return
+    }
+
+    $vaultDir = obsidian vault info=path
+    # 同時掃描 .md 筆記與 .base 資料庫檔案
+    $allFiles = Get-ChildItem -Path $vaultDir -Recurse -Include "*.md", "*.base"
+
+    # 第一層：優先比對檔名
+    $results = @($allFiles | Where-Object { $_.BaseName -like "*$keyword*" } | ForEach-Object {
+        [PSCustomObject]@{ File = $_; Type = "檔名符合"; Snippet = $_.Name }
+    })
+
+    # 第二層：若檔名沒找到，自動改用全文內容搜尋（排除已找到的檔案）
+    if ($results.Count -eq 0) {
+        $contentMatches = $allFiles | Select-String -Pattern ([regex]::Escape($keyword)) -Encoding UTF8
+        $results = @($contentMatches | Group-Object Path | ForEach-Object {
+            $firstHit = $_.Group[0]
+            $fileObj = Get-Item $firstHit.Path
+            [PSCustomObject]@{
+                File    = $fileObj
+                Type    = "內文符合"
+                Snippet = $firstHit.Line.Trim()
+            }
+        })
+    }
+
+    if ($results.Count -eq 0) {
+        Write-Host "❌ 找不到檔名或內容包含 '$keyword' 的筆記" -ForegroundColor Red
+        return
+    }
+
+    # 按最後修改時間排序（最新的排最前面）
+    $results = @($results | Sort-Object { $_.File.LastWriteTime } -Descending)
+
+    # 若只有 1 筆結果，直接開啟
+    if ($results.Count -eq 1) {
+        $target = $results[0].File
+        Write-Host "📂 [$($results[0].Type)] 直接開啟：$($target.Name)" -ForegroundColor Cyan
+        obsidian open file="$($target.BaseName)"
+        return
+    }
+
+    # 若有多筆結果，列出清單與上下文片段供選擇
+    Write-Host "🔍 找到 $($results.Count) 筆相關筆記：" -ForegroundColor Green
+    for ($i = 0; $i -lt $results.Count; $i++) {
+        $r = $results[$i]
+        $preview = if ($r.Snippet.Length -gt 45) { $r.Snippet.Substring(0, 45) + "..." } else { $r.Snippet }
+        Write-Host "  [$($i + 1)] $($r.File.Name)  ($($r.Type): $preview)" -ForegroundColor White
+    }
+
+    $choice = Read-Host "👉 請輸入編號開啟 (直接按 Enter 預設開啟 [1]，輸入 q 取消)"
+    if ($choice -eq 'q') { return }
+    $idx = if ([string]::IsNullOrWhiteSpace($choice)) { 0 } else { ([int]$choice) - 1 }
+
+    if ($idx -ge 0 -and $idx -lt $results.Count) {
+        $target = $results[$idx].File
+        Write-Host "📂 開啟：$($target.Name)" -ForegroundColor Cyan
+        obsidian open file="$($target.BaseName)"
+    }
+}
+Set-Alias -Name nf -Value notefind -Force
