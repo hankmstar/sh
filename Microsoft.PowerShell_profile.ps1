@@ -1126,3 +1126,7 @@ function logClip {
 function logVace {
     Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\vace_out.log" -Wait -Tail 15 -Encoding UTF8
 }
+
+function logChibi {
+    Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\chibi_out.log" -Wait -Tail 15 -Encoding UTF8
+}
