@@ -1130,3 +1130,7 @@ function logVace {
 function logChibi {
     Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\chibi_out.log" -Wait -Tail 15 -Encoding UTF8
 }
+
+function logLine {
+    Get-Content "C:\Program Files\WDD\videoTest\line_bot.log" -Wait -Tail 15 -Encoding UTF8
+}
