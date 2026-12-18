@@ -1114,3 +1114,15 @@ function show {
     param([Parameter(Mandatory = $true)][string]$Name)
     (Get-Command $Name -ErrorAction Stop).Definition
 }
+
+function logWatch {
+    Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\watch_out.log" -Tail 25 -Encoding UTF8
+}
+
+function logClip {
+    Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\multiclip_out.log" -Encoding UTF8 -Tail 20 -Wait
+}
+
+function logVace {
+    Get-Content "C:\Program Files\WDD\videoTest\WatchFolder\vace_out.log" -Wait -Tail 15 -Encoding UTF8
+}
