@@ -808,6 +808,49 @@ function findPath {
         Format-Table -AutoSize
 }
 
+function parseJSONL {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [string]$Path,
+        [int]$MaxLen = 300,
+        [switch]$Full,
+        [switch]$OnlyOutcome
+    )
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        Write-Host "找不到檔案：$Path" -ForegroundColor Red
+        return
+    }
+
+    Get-Content -LiteralPath $Path -Encoding UTF8 | ForEach-Object {
+        if (-not $_.Trim()) { return }
+        try {
+            $row = $_ | ConvertFrom-Json
+        } catch {
+            return
+        }
+
+        if ($row.type -eq 'response_item' -and $row.payload.type -eq 'message') {
+            $role = $row.payload.role
+            $t = ([datetime]$row.timestamp).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+            $text = ($row.payload.content | ForEach-Object {
+                $_.text, $_.input_text, $_.output_text
+            } | Where-Object { $_ }) -join "`n"
+
+            if (-not $text) { return }
+            if ($OnlyOutcome -and $text -notmatch '"outcome"\s*:') { return }
+
+            if (-not $Full -and $text.Length -gt $MaxLen) {
+                $text = $text.Substring(0, $MaxLen) + "..."
+            }
+
+            Write-Host "[$t] [$role]" -ForegroundColor Cyan
+            Write-Host $text
+            Write-Host "---" -ForegroundColor DarkGray
+        }
+    }
+}
+
 function note {
     param(
         [string]$title,
