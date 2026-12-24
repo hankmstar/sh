@@ -1080,7 +1080,7 @@ function drestart {
 # 重建映像檔並啟動 open_notebook（改了後端程式碼或 package.json 時用）
 function drebuild {
     Push-Location "C:\docker\saturn"
-    docker compose up -d --build open_notebook
+    docker compose up -d --build --force-recreate open_notebook
     Pop-Location
 }
 
