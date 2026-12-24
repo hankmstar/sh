@@ -788,6 +788,23 @@ function recentall {
         Select-Object -First $Count LastWriteTime, FullName
 }
 
+function showRecent {
+    param([int]$Count = 25)
+    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent" |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First $Count LastWriteTime, @{N='Name';E={if($_.Name.Length -gt 55){$_.Name.Substring(0,55)+'...'}else{$_.Name}}} |
+        Format-Table -AutoSize
+}
+
+function findPath {
+    param([string]$Keyword)
+    $shell = New-Object -ComObject WScript.Shell
+    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*$Keyword*.lnk" |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object LastWriteTime, BaseName, @{N='TargetPath';E={$shell.CreateShortcut($_.FullName).TargetPath}} |
+        Format-Table -AutoSize
+}
+
 function note {
     param(
         [string]$title,
