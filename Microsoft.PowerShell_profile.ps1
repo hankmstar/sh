@@ -808,6 +808,30 @@ function findPath {
         Format-Table -AutoSize
 }
 
+function listThreadType {
+    param(
+        [Parameter(Position = 0)]
+        [string]$Path = "."
+    )
+
+    Get-ChildItem -LiteralPath $Path -Filter "*.jsonl" -File | ForEach-Object {
+        $firstLine = Get-Content -LiteralPath $_.FullName -TotalCount 1 -Encoding UTF8
+        if (-not $firstLine) { return }
+        try {
+            $first = $firstLine | ConvertFrom-Json
+            $type = $first.payload.thread_source
+        } catch {
+            $type = "(parse error)"
+        }
+
+        [PSCustomObject]@{
+            Name       = $_.Name
+            ThreadType = if ($type) { $type } else { "(unknown)" }
+            SizeKB     = [math]::Round($_.Length / 1KB, 1)
+        }
+    } | Format-Table -AutoSize
+}
+
 function parseJSONL {
     param(
         [Parameter(Mandatory = $true, Position = 0)]
