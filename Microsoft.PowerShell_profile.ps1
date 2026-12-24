@@ -832,6 +832,22 @@ function listThreadType {
     } | Format-Table -AutoSize
 }
 
+function listUserChats {
+    param([int]$Top = 10)
+    Get-ChildItem "$env:USERPROFILE\.codex\sessions" -Recurse -Filter "*.jsonl" | ForEach-Object {
+        $firstLine = Get-Content -LiteralPath $_.FullName -TotalCount 1 -Encoding UTF8
+        if (-not $firstLine) { return }
+        try { $type = ($firstLine | ConvertFrom-Json).payload.thread_source } catch { return }
+        if ($type -eq 'user') {
+            [PSCustomObject]@{
+                LastWrite = $_.LastWriteTime.ToString("yyyy-MM-dd HH:mm")
+                SizeKB    = [math]::Round($_.Length / 1KB, 1)
+                Path      = $_.FullName
+            }
+        }
+    } | Sort-Object LastWrite -Descending | Select-Object -First $Top | Format-Table -AutoSize
+}
+
 function parseJSONL {
     param(
         [Parameter(Mandatory = $true, Position = 0)]
