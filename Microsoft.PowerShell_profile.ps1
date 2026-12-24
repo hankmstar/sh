@@ -799,9 +799,12 @@ function showRecent {
 function findPath {
     param([string]$Keyword)
     $shell = New-Object -ComObject WScript.Shell
-    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*$Keyword*.lnk" |
+    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*$Keyword*" |
         Sort-Object LastWriteTime -Descending |
-        Select-Object LastWriteTime, BaseName, @{N='TargetPath';E={$shell.CreateShortcut($_.FullName).TargetPath}} |
+        Select-Object LastWriteTime, Name, @{N='TargetPath';E={
+            if ($_.Extension -eq '.lnk') { $shell.CreateShortcut($_.FullName).TargetPath }
+            else { $_.FullName }
+        }} |
         Format-Table -AutoSize
 }
 
