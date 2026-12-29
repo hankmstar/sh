@@ -317,6 +317,17 @@ Get-ChildItem -Path $Path -Filter $filter -Recurse -File -ErrorAction SilentlyCo
     Select-Object -ExpandProperty FullName
 }
 
+function findk {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
+        [Parameter(Position = 1)][string]$Path = "."
+    )
+    Get-ChildItem -Path $Path -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(node_modules|\.next|\.git|dist|build)\\' } |
+        Select-String -Pattern $Pattern -SimpleMatch -List -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty Path
+}
+
 # Git clone shortcut (supports full URL or "user/repo" or just "repo" under hankmstar)
 function gcl {
 param(
